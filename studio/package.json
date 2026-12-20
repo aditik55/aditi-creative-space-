@@ -1,0 +1,21 @@
+{
+  "name": "aditi-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "sanity dev",
+    "build": "sanity build",
+    "deploy": "sanity deploy"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "node": "^24.24.0"
+  },
+  "dependencies": {
+    "@sanity/cli": "^7.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sanity": "^6.1.0",
+    "styled-components": "^6.7.0"
+  }
+}

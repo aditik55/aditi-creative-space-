@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 480">
+<rect width="900" height="480" fill="#183846"/>
+<path d="M470 0H900V480H392Q730 206 470 0" fill="#335c61"/>
+<circle cx="661" cy="237" r="154" fill="#f46d39"/>
+<g transform="rotate(-29 650 237)" stroke="#fce6b2" stroke-width="4" fill="none"><ellipse cx="650" cy="237" rx="252" ry="53"/><ellipse cx="650" cy="237" rx="267" ry="74"/><circle cx="410" cy="205" r="26" fill="#eda740"/></g>
+<path d="M707 76L721 22L734 76L784 87L734 99L721 153L707 99L654 87" fill="#fff0bf"/>
+<text x="50" y="258" fill="#fff2d3" font-family="Georgia" font-size="152" font-style="italic">Orbit</text>
+<text x="60" y="325" fill="#fbba62" font-family="Arial" letter-spacing="10" font-size="22">DESIGN SYSTEM</text></svg>

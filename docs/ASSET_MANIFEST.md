@@ -1,0 +1,17 @@
+# Asset manifest
+
+| Asset | Source and format | Rights and status |
+| --- | --- | --- |
+| Aditi | scripts/aditi.mjs and motion.mjs → public/models/aditi.glb | Original custom model and seven rigid-joint animation clips. In use. A stylized interpretation of the supplied references. |
+| Four photographs | User, original JPEGs in the parent directory | Private visual references only. Not distributed or uploaded. |
+| Eiffel Tower | scripts/tower.mjs → public/models/eiffel.glb | Original lattice model. In use. No third-party model files. |
+| Room, illustrations, props and city | src/scenes and src/lib, procedural Three.js and canvas textures | Original. In use. |
+| Portal | src/scenes/Travel.tsx, GLSL and particles | Original. In use. |
+| Flora, Orbit and favicon | public/images and public/flower.svg, SVG | Original samples. Replace project art and links in Studio. |
+| DM Sans, Caveat, Fraunces | Fontsource packages, local WOFF2 | SIL Open Font License. See the bundled font licenses. |
+
+The commissioned code and original artwork carry no separate third-party asset license. Third-party software retains the licenses distributed by its maintainers. Review rights to any new photos, project imagery, fonts or recordings before publishing.
+
+## Character workflow
+
+The approved workflow keeps portraits on this machine. Geometry and motion are reproducible here without cloud credits. [Meshy multi-image generation](https://docs.meshy.ai/en/api/v2/multi-image-to-3d) can output a GLB from several views, but would require sharing reference data with a service. That path and Tripo were left unused. Mixamo rigging was unnecessary because the local model has its own joint hierarchy. [Blender glTF export](https://docs.blender.org/manual/en/latest/addons/import_export/scene_gltf2.html) is an optional future art workflow. A replacement must match the scale, facing direction and clip names expected by Aditi.tsx.

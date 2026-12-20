@@ -1,0 +1,67 @@
+import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+
+export type V=[number,number,number]
+export type Paint=string|T.Material
+const palette = new Map<string,T.Material>()
+export function paint(color:Paint){
+  if(typeof color!=='string')return color
+  if(!palette.has(color))palette.set(color,new T.MeshStandardMaterial({color,roughness:.72}))
+  return palette.get(color)!
+}
+export function place<O extends T.Object3D>(o:O,parent:T.Object3D,pos:V,rot:V=[0,0,0]){
+  parent.add(o); o.position.set(...pos);o.rotation.set(...rot);return o
+}
+export const group=(p:T.Object3D,pos:V=[0,0,0],rot:V=[0,0,0])=>place(new T.Group(),p,pos,rot)
+export function mesh(p:T.Object3D,geo:T.BufferGeometry,c:Paint,pos:V,rot?:V){
+  const o=place(new T.Mesh(geo,paint(c)),p,pos,rot)
+  o.castShadow=!o.material.transparent && !(o.material instanceof T.MeshBasicMaterial)
+  o.receiveShadow=true;return o
+}
+export function box(p:T.Object3D,c:Paint,pos:V,size:V,r=0,rot?:V){
+  return mesh(p,r?new RoundedBoxGeometry(...size,2,r):new T.BoxGeometry(...size),c,pos,rot)
+}
+export function oval(p:T.Object3D,c:Paint,pos:V,size:V,rot?:V,n=20){
+  const o=mesh(p,new T.SphereGeometry(1,n,Math.ceil(n*.72)),c,pos,rot)
+  o.scale.set(...size);return o
+}
+export function cyl(p:T.Object3D,c:Paint,pos:V,r:number,h:number,r2=r,rot?:V,n=24){
+  return mesh(p,new T.CylinderGeometry(r,r2,h,n),c,pos,rot)
+}
+export function ring(p:T.Object3D,c:Paint,pos:V,r:number,w:number,rot?:V){
+  return mesh(p,new T.TorusGeometry(r,w,10,36),c,pos,rot)
+}
+export function tube(p:T.Object3D,c:Paint,path:V[],w:number,n=8){
+  const curve=new T.CatmullRomCurve3(path.map(v=>new T.Vector3(...v)))
+  return mesh(p,new T.TubeGeometry(curve,path.length*4,w,n,false),c,[0,0,0])
+}
+export function rod(p:T.Object3D,c:Paint,a:V,b:V,w:number,n=8){
+  const dir=new T.Vector3(...b).sub(new T.Vector3(...a))
+  const mid=new T.Vector3(...a).addScaledVector(dir,.5)
+  const o=cyl(p,c,mid.toArray(),w,dir.length(),w,undefined,n)
+  o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize());return o
+}
+// Collapse offline and static scenery into one draw per material.
+export function batch(root:T.Group){
+  const byPaint=new Map<T.Material,T.BufferGeometry[]>()
+  root.updateWorldMatrix(true,true)
+  const inverse=root.matrixWorld.clone().invert()
+  root.traverse(o=>{
+    if(!(o instanceof T.Mesh))return
+    const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()
+    g.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld))
+    if(!byPaint.has(o.material))byPaint.set(o.material,[])
+    byPaint.get(o.material)!.push(g)
+    o.geometry.dispose()
+  })
+  root.clear()
+  for(const [m,list] of byPaint){
+    mesh(root,mergeGeometries(list),m,[0,0,0])
+    list.forEach(g=>g.dispose())
+  }
+  return root
+}
+export function random(seed:number){
+  return ()=>{ seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296 }
+}

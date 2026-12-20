@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 480">
+<rect width="900" height="480" fill="#f7b7ae"/>
+<path fill="#1d5b45" d="M520 480Q355 296 480 223Q618 274 573 400Q730 260 887 382L817 480"/>
+<g transform="translate(675 181)" fill="#d64624"><path id="p" d="M0 10Q-144-110-65-158Q0-209 33-135Q61-54 0 10"/><use href="#p" transform="rotate(72)"/><use href="#p" transform="rotate(144)"/><use href="#p" transform="rotate(216)"/><use href="#p" transform="rotate(288)"/><circle r="55" fill="#ffba39"/></g>
+<text x="50" y="270" fill="#57222a" font-family="Georgia" font-size="160">Flora</text>
+<text x="60" y="332" fill="#57222a" font-family="Arial" letter-spacing="10" font-size="22">FLOWER HOUSE</text></svg>
