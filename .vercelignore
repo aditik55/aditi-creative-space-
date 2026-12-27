@@ -1,0 +1,8 @@
+studio
+checks
+docs
+scripts
+dist
+*.log
+.env*
+AGENTS.md

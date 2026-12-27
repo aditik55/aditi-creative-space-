@@ -23,3 +23,13 @@ Added editable sample data, two original SVG projects, a gallery, biographical p
 
 ## 8 · Content integration
 Built the Studio singleton schema and public published-only query. Ran a Vite production build configured for an intercepted local test. Chrome confirmed a different name, biography and label state, followed by a fallback for a missing record. No credentials or real dataset were used. Live access checks require sign-in.
+## 9 · Responsive tour and recovery
+
+Resumed on design-improvements at b97f307. The checkpoint included audio and an incomplete fallback that referenced missing images. Kept the original assets, user photos and untracked AGENTS.md untouched.
+
+- Added 12 WebP scene captures and separated the 3D renderer from the initial shell. Visitors without WebGL avoid the engine and model requests. A lost context, failed model or 12-second scene timeout switches to stills.
+- Made the monitor interactive, added a direct gallery shortcut and an accessible artwork preview, and kept focus and volume keys separate from route controls.
+- Reframed the room and river walk, added light halos and skyline detail, and reserved space for navigation below the tablet panel. Fixed an animation that could position panels offscreen.
+- Tuned short swipes and wheel snapping. Reduced motion renders on demand. The capture script detects repeated views after a camera change.
+- Tested production and development builds using local Chrome, including touch emulation, orientation changes and simulated graphics failures. Tested the published-content reader using intercepted Sanity responses. Verified Studio compilation and schema extraction locally. The Studio output folder initially stalled during cleanup, so a fresh build was produced under checks/studio-preview and copied to studio/dist.
+- Added Vercel build settings. No account sign-in, publishing or external photo upload. Sample content remains pending replacement. Physical device testing and live CMS access remain unverified. The Three.js engine is lazy-loaded and still exceeds Vite’s default chunk advisory threshold.

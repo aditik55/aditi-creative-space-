@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {batch,box,cyl,group,oval,ring,rod,tube} from '../../lib/model'
-import {grain,shadow} from '../../lib/surface'
+import {grain,shadow,texture} from '../../lib/surface'
 import {book,coffee,colors,computer,plant,poster,windowView} from './props'
 export function studio(){
   const scene=new T.Group()
@@ -46,11 +46,19 @@ export function studio(){
     }
   }
   const light=new T.MeshBasicMaterial({color:'#fff9c3'})
+  const halo=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    map:texture(64,64,c=>{
+      const grad=c.createRadialGradient(32,32,0,32,32,32)
+      grad.addColorStop(0,'#ffdd76c4');grad.addColorStop(.4,'#ffba4e37');grad.addColorStop(1,'#ff974300')
+      c.fillStyle=grad;c.fillRect(0,0,64,64)
+    })})
   const path=(t:number):[number,number,number]=>[.05+3.5*t,2.96-.8*Math.sin(t*3.14),-1.46]
   tube(scene,'#774837',Array.from({length:15},(_,i)=>path(i/14)),.011)
   for(let i=0;i<13;i++){
     const [x,y,z]=path(i/13)
     cyl(scene,'#855735',[x,y-.043,z],.021,.089)
+    const glow=new T.Mesh(new T.PlaneGeometry(.57,.57),halo)
+    glow.position.set(x,y-.118,z+.06);scene.add(glow)
     oval(scene,light,[x,y-.118,z],[.045,.057,.045])
   }
   return batch(scene)

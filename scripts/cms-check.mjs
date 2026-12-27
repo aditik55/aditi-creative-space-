@@ -14,7 +14,7 @@ try {
       projects:[{...profile.projects[0],link:'https://example.org',image:'https://cdn.sanity.io/fake.jpg'}]
     }}})
   })
-  await page.goto('http://127.0.0.1:4173')
+  await page.goto(process.env.URL||'http://127.0.0.1:4173')
   await page.getByText('Aditi Test!').waitFor()
   await page.waitForTimeout(950)
   await page.locator('.cta').click()

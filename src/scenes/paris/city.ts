@@ -59,10 +59,20 @@ export function city(){
     lamp(g,[x,0,-1.67])
     flowerbox(g,[x+.56,.137,-1.67])
   }
+  const cloud=new T.MeshBasicMaterial({color:'#fff8e7'})
   for(let i=0;i<13;i++){
     const x=rng()*90-45,y=9+rng()*16
-    for(let j=0;j<6;j++)oval(g,new T.MeshBasicMaterial({color:'#fff4dc'}),[x+j*1.41,y,-42],[2.39,.74+rng()*1.59,1.7],undefined,10)
+    for(let j=0;j<6;j++)oval(g,cloud,[x+j*1.41,y,-42],[2.39,.74+rng()*1.59,1.7],undefined,10)
   }
+  // Small stitched balloon above the far bank.
+  const balloon=group(g,[-12.8,14,-25])
+  for(let j=0;j<12;j++){
+    const a=j*Math.PI/6
+    const lobe=group(balloon,[0,0,0],[0,a,0])
+    oval(lobe,j%2?'#e86033':'#fff0c5',[0,0,.66],[.444,1.52,.727],[.13,0,0])
+    if(j%3===0)rod(lobe,'#805232',[0,-1.23,.451],[0,-2.08,.236],.021)
+  }
+  cyl(balloon,'#e69c4f',[0,-2.22,0],.342,.43,.261)
   const surface=new T.MeshStandardMaterial({color:'#439fb0',roughness:.32})
   box(g,surface,[0,-2.21,-13],[110,.16,15])
   for(let i=0;i<330;i++)box(g,i%3?'#8cd5c9':'#fcedbe',[(rng()-.5)*66,-2.124,-6-rng()*14],[.2+rng()*1.34,.024,.048+rng()*.08])

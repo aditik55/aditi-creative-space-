@@ -8,6 +8,8 @@
 | Room, illustrations, props and city | src/scenes and src/lib, procedural Three.js and canvas textures | Original. In use. |
 | Portal | src/scenes/Travel.tsx, GLSL and particles | Original. In use. |
 | Flora, Orbit and favicon | public/images and public/flower.svg, SVG | Original samples. Replace project art and links in Studio. |
+| Responsive stills | scripts/stills.mjs → twelve WebPs under public/images | Local captures of the original scenes. Shown while loading and in fallback mode. |
+| Studio, portal and Paris audio | src/lib/score.ts, Web Audio synthesis | Original notes, filtered noise and sound effects. Opt-in with volume control. |
 | DM Sans, Caveat, Fraunces | Fontsource packages, local WOFF2 | SIL Open Font License. See the bundled font licenses. |
 
 The commissioned code and original artwork carry no separate third-party asset license. Third-party software retains the licenses distributed by its maintainers. Review rights to any new photos, project imagery, fonts or recordings before publishing.

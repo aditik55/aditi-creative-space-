@@ -3,13 +3,15 @@
   "version": "1.0.0",
   "scripts": {
     "test": "node scripts/check.mjs",
+    "test:experience": "node scripts/experience.mjs",
+    "stills": "node scripts/stills.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
   "license": "UNLICENSED",
   "type": "module",
-  "private": "true",
+  "private": true,
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/fraunces": "^5.3.2",
