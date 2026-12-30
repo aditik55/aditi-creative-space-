@@ -1,7 +1,9 @@
 import * as T from 'three'
 import {box,cyl,fuse,group,mesh,oval,random,ring,rod,tube,type V} from '../../lib/model'
 import {shadow,texture} from '../../lib/surface'
-import {facade,flowerbox,lamp} from './architecture'
+import {bistro,crate,tinted} from '../../lib/detail'
+import {dressing} from '../../lib/dressing'
+import {facade,flowerbox,lamp,rear} from './architecture'
 import {build,paintSigns,planter,type Door} from './buildings'
 import {lantern,matte} from './mood'
 import {houses,lamps,places,plaza,streets,trees,type XZ} from './plan'
@@ -65,9 +67,41 @@ function ground(g:T.Group){
     [[0,-5.4],[0,12],5],[[4,16],[31,16.2],w],[[0,20],[0,41],w],[[-4,16],[-31,16.2],w],[[-29.8,4],[-29.8,18],3.4],[[-31,-2.9],[36,-2.9],2.6]
   ]
   road.forEach(([a,b,w],i)=>lay(g,ribbon(a,b,w),setts,.012+i*.003))
+  kerbs(g,road)
   lay(g,flat(new T.CircleGeometry(plaza.radius,56),plaza.center),setts,.034)
   lay(g,flat(new T.RingGeometry(4,4.5,56),plaza.center),slabs,.04)
   lay(g,flat(new T.RingGeometry(plaza.radius-.45,plaza.radius,56),plaza.center),slabs,.041)
+}
+/**
+ * Pale kerb stones line the streets. They are set flush, a few millimetres proud:
+ * anything taller would swallow Aditi's feet where she steps across.
+ */
+function kerbs(g:T.Group,road:[XZ,XZ,number][]){
+  const rng=random(411),pos:number[]=[],tint:number[]=[],index:number[]=[]
+  const inside=(x:number,z:number,skip:number)=>Math.hypot(x-plaza.center[0],z-plaza.center[1])<plaza.radius+.1||z<-4.9
+    ||road.some(([[ax,az],[bx,bz],w],i)=>{
+      if(i===skip)return false
+      const l=Math.hypot(bx-ax,bz-az),along=((x-ax)*(bx-ax)+(z-az)*(bz-az))/l,off=Math.abs((x-ax)*(bz-az)-(z-az)*(bx-ax))/l
+      return along>-.15&&along<l+.15&&off<w/2+.12
+    })
+  road.forEach(([[ax,az],[bx,bz],w],i)=>{
+    const l=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/l,uz=(bz-az)/l,y=.012+i*.003+.006
+    for(const s of [-1,1])for(let at=0;at<l-.3;){
+      const long=Math.min(l-at,.75+rng()*.45),mid=at+long/2,x=ax+ux*mid-uz*s*w/2,z=az+uz*mid+ux*s*w/2,tone=.92+rng()*.14
+      at+=long
+      if(inside(x,z,i))continue
+      const n=pos.length/3,a=long/2-.012,b=.11
+      for(const [p,q,h] of [[-a,-b,-.02],[a,-b,-.02],[a,b,-.02],[-a,b,-.02],[.02-a,.02-b,0],[a-.02,.02-b,0],[a-.02,b-.02,0],[.02-a,b-.02,0]]){
+        pos.push(x+ux*p-uz*q,y+h,z+uz*p+ux*q);tint.push(tone,tone,tone)
+      }
+      index.push(n+4,n+6,n+5,n+4,n+7,n+6)
+      for(let k=0;k<4;k++){const m=(k+1)%4;index.push(n+k,n+4+k,n+m,n+m,n+4+k,n+4+m)}
+    }
+  })
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+  geo.setIndex(index);geo.computeVertexNormals()
+  mesh(g,geo,tinted('#e2c08e'),[0,0,0]).castShadow=false
 }
 function lawn(g:T.Group,x:number,z:number,w:number,d:number){
   box(g,'#f1d4a4',[x,.06,z],[w,.2,d],.09)
@@ -124,10 +158,11 @@ async function construct():Promise<City>{
   await Promise.race([Promise.all(['600 74px Fraunces','650 34px DM'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,2500))]).catch(()=>{})
   paintSigns()
   const world=new T.Group(),doors:Door[]=[],rng=random(83)
-  const chunk=async(draw:(g:T.Group)=>void)=>{
-    const g=new T.Group();draw(g);world.add(fuse(g,matte));await breathe()
+  // Ground and far bank are painted last (`late`): most of them is hidden, and hidden pixels cost nothing.
+  const chunk=async(draw:(g:T.Group)=>void,late=0)=>{
+    const g=new T.Group();draw(g);fuse(g,matte).traverse(o=>{o.renderOrder=late});world.add(g);await breathe()
   }
-  await chunk(ground)
+  await chunk(ground,2)
   for(let stop=1;stop<places.length;stop++){
     const site=build(stop)
     // Doors keep moving, so lift them out before the walls are merged.
@@ -147,15 +182,20 @@ async function construct():Promise<City>{
     }
     await breathe()
   }
-  for(let n=0;n<houses.length;n+=6)await chunk(g=>houses.slice(n,n+6).forEach(([x,z,turn],i)=>{
-    facade(group(g,[x,0,z],[0,turn*Math.PI/180,0]),[0,0,0],n+i)
+  // One chunk per side of town, so the houses behind the camera are skipped.
+  const sideOf=([x,z]:typeof houses[number])=>x>44?'east':x<-46?'west':z>50?(x>3?'south-east':'south'):x>0?'lawn-east':'lawn-west'
+  for(const part of new Set(houses.map(sideOf)))await chunk(g=>houses.forEach((at,i)=>{
+    if(sideOf(at)!==part)return
+    const [x,z,turn]=at,house=group(g,[x,0,z],[0,turn*Math.PI/180,0])
+    facade(house,[0,0,0],i)
+    if(turn===180&&z<57)rear(house,i)
   }))
   for(let n=-9;n<=9;n+=5)await chunk(g=>{
     for(let i=n;i<Math.min(n+5,10);i++){
       if(Math.abs(i)<2)continue
-      facade(g,[i*7,-3,-40-rng()*3],i+9);facade(g,[i*7,-1,-26-rng()*2],i+10)
+      facade(g,[i*7,-3,-40-rng()*3],i+9,false,true);facade(g,[i*7,-1,-26-rng()*2],i+10,false,true)
     }
-  })
+  },1)
   await chunk(g=>{
     for(const x of [-24,0,24])bridge(g,x)
     for(let i=-44;i<=44;i++)for(const z of [-5.87,-20.2]){
@@ -175,6 +215,15 @@ async function construct():Promise<City>{
     }
     garland(g,[-4.7,4.6,3.2],[4.7,4.6,3.2]);garland(g,[-8,3.9,12.6],[-6.6,3.9,21.6]);garland(g,[7.8,3.9,12.4],[6.6,3.9,21.6])
     lamps.forEach(([x,z])=>lamp(g,[x,0,z]))
+    for(const [kind,x,z,turn] of dressing){
+      if(kind==='bistro'){bistro(g,'#243842','#c9573a','#fff0d2',[x,0,z],turn);shadow(g,[x,.045,z],1.8,1.2)}
+      else{
+        const stack=group(g,[x,0,z],[0,turn,0]),heap=z<0?undefined:['#ee8a3c','#f1b24a','#c9573a']
+        crate(stack,[0,0,0],[.72,.5,.5],0,heap);crate(stack,[.12,0,-.5],[.62,.62,.44],.18)
+        if(!heap)crate(stack,[-.04,.5,-.02],[.5,.36,.42],-.35)
+        shadow(g,[x,.045,z],1.6,1.4)
+      }
+    }
     for(const [x,z] of lamps.slice(0,6))flowerbox(g,[x+.62,.137,z])
   })
   // Leaves share one shape per bank; the far side needs far less detail.
@@ -194,7 +243,7 @@ async function construct():Promise<City>{
     }
     leaves.castShadow=per>12;world.add(fuse(g,matte),leaves)
   }
-  canopy(trees.map(([x,z,h])=>[x,Math.abs(z-27)<3?.18:0,z,h]),[14,10],15)
+  canopy(trees.map(([x,z,h])=>[x,Math.abs(z-27)<3?.18:0,z,h]),[12,9],15)
   await breathe()
   canopy(Array.from({length:35},(_,i):[number,number,number,number]=>[(i-17)*2.5,0,-22.2-rng()*1.2,.6+rng()*.5]).filter(([x])=>[-24,0,24].every(b=>Math.abs(x-b)>2)),[9,6],11)
   world.updateMatrixWorld(true)

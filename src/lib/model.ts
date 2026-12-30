@@ -19,8 +19,8 @@ export function mesh(p:T.Object3D,geo:T.BufferGeometry,c:Paint,pos:V,rot?:V){
   o.castShadow=!o.material.transparent && !(o.material instanceof T.MeshBasicMaterial)
   o.receiveShadow=true;return o
 }
-export function box(p:T.Object3D,c:Paint,pos:V,size:V,r=0,rot?:V){
-  return mesh(p,r?new RoundedBoxGeometry(...size,2,r):new T.BoxGeometry(...size),c,pos,rot)
+export function box(p:T.Object3D,c:Paint,pos:V,size:V,r=0,rot?:V,n=2){
+  return mesh(p,r?new RoundedBoxGeometry(...size,n,r):new T.BoxGeometry(...size),c,pos,rot)
 }
 export function oval(p:T.Object3D,c:Paint,pos:V,size:V,rot?:V,n=20){
   const o=mesh(p,new T.SphereGeometry(1,n,Math.ceil(n*.72)),c,pos,rot)

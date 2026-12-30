@@ -37,6 +37,10 @@ export function studio(){
     const y=i?2.23:.45
     box(scene,wood,[2.02,y,-1.86],[2.66,.099,.56],.024)
     shadow(scene,[2.02,y-.115,-2.129],3.78,.53,true)
+    for(const x of [1.62,3.12]){
+      box(scene,'#d39a45',[x,y-.17,-2.115],[.05,.25,.03],.008)
+      tube(scene,'#d39a45',[[x,y-.27,-2.1],[x,y-.2,-1.98],[x,y-.07,-1.72]],.014,6)
+    }
     for(let j=0;j<8;j++)book(scene,[1.41+j*.121,y+.341,-1.825],colors[(j+i)%6],true,j===7?-.17:0)
     plant(scene,[i?2.82:1.02,y+.05,-1.81],1.21,true)
     if(!i)for(let j=0;j<4;j++)book(scene,[2.789,y+.11+j*.113,-1.8],colors[j])

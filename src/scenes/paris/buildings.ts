@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { box, cyl, group, mesh, oval, ring, rod, tube, type Paint, type V } from '../../lib/model'
+import { bistro, crate, gutter, hood, part, pots, railing, shutter, tiles, tinted } from '../../lib/detail'
 import { art, shadow, texture } from '../../lib/surface'
 import { facade, flowerbox } from './architecture'
 import { inside, lantern, lateWindow, litWindow, shopGlass, signs, skyGlass } from './mood'
@@ -27,9 +28,9 @@ const seen = (k: number) => (k % 4 === 0 ? litWindow : k % 4 === 2 ? lateWindow 
 export function pane(g: T.Object3D, pos: V, w: number, h: number, kind: Paint, turn = 0, bars = 1) {
   const p = group(g, pos, [0, turn, 0])
   box(p, cream, [0, 0, 0.03], [w + 0.2, h + 0.2, 0.14])
-  box(p, kind, [0, 0, 0.1], [w, h, 0.05])
-  for (let i = 1; i <= bars; i++) box(p, cream, [(i / (bars + 1) - 0.5) * w, 0, 0.13], [0.055, h, 0.05])
-  box(p, cream, [0, h * 0.16, 0.13], [w, 0.055, 0.05])
+  part(p, kind, [0, 0, 0.1], [w, h, 0.05], 'F')
+  for (let i = 1; i <= bars; i++) part(p, cream, [(i / (bars + 1) - 0.5) * w, 0, 0.13], [0.055, h, 0.05], 'RLF')
+  part(p, cream, [0, h * 0.16, 0.13], [w, 0.055, 0.05], 'UDF')
   return p
 }
 /** A roof whose triangle faces front (`x`) or sideways (`z`). */
@@ -68,7 +69,11 @@ function entry(site: Site, pos: V, w: number, h: number, color: string, round = 
   box(hinge, litWindow, [w / 2, h * 0.7, 0.03], [w * 0.62, h * 0.36, 0.05])
   box(hinge, color, [w / 2, h * 0.7, 0.05], [0.06, h * 0.36, 0.05])
   box(hinge, cream, [w / 2, h * 0.24, 0.035], [w * 0.62, h * 0.26, 0.03])
+  // Brass: a plate behind the knob, a letter slot and a kick plate.
   oval(hinge, gold, [w - 0.13, h * 0.46, 0.09], [0.055, 0.055, 0.055], undefined, 10)
+  box(hinge, '#c98438', [w - 0.13, h * 0.46, 0.045], [0.09, 0.3, 0.02])
+  box(hinge, gold, [w / 2, h * 0.43, 0.05], [w * 0.3, 0.07, 0.03])
+  box(hinge, '#c98438', [w / 2, 0.09, 0.045], [w * 0.86, 0.13, 0.015])
   doors.push({ stop, hinge })
 }
 const rows = places.length
@@ -135,6 +140,21 @@ function studioHouse(s: Site) {
   // The roof falls gently toward the street; the skylight lies along it.
   const slope = Math.atan2(2.7, 6.7 * 0.68)
   const sky = group(g, [0.4, 6.02, -0.92], [slope, 0, 0])
+  const clay = tinted('#96604c'),
+    ridge = -3 + 0.18 * 6.7
+  for (const [turn, run] of [
+    [0, 6.7 * 0.32],
+    [Math.PI, 6.7 * 0.68],
+  ]) {
+    const side = group(g, [0, 7.41, ridge], [0, turn, 0])
+    const fall = group(side, [0, 0, 0], [Math.atan2(2.7, run), 0, 0])
+    mesh(fall, tiles({ span: () => 4.36, length: Math.hypot(2.7, run) + 0.03, tile: [0.42, 0.46], lift: 0.05, barrel: 0.045, seed: 31 + turn }), clay, [0, 0, 0])
+  }
+  rod(g, '#7d4837', [-4.38, 7.44, ridge], [4.38, 7.44, ridge], 0.11, 8)
+  // Lead flashing where the skylight leaves the tiles.
+  rod(g, '#6b5a55', [-2.16, 5.85, -0.5], [2.96, 5.85, -0.5], 0.085, 8)
+  pots(g, terracotta, [-2.7, 7.78, -4.1], 0.6, 2)
+  for (const x of [-2.45, 2.45]) hood(g, cream, [x, 3.15, 0.02], 2.3, 'slab')
   box(sky, cream, [0, 0, 0], [5, 0.16, 2.7])
   box(sky, litWindow, [0, 0.06, 0], [4.7, 0.12, 2.4])
   for (let i = -2; i <= 2; i++) box(sky, cream, [i * 0.94, 0.1, 0], [0.08, 0.12, 2.5])
@@ -149,9 +169,21 @@ function studioHouse(s: Site) {
   easel(g, [-3.2, 0, 1.75], 0.45, terracotta)
   planter(g, [3.5, 0, 0.85], 1.15)
   // A palette over the door says the rest.
-  const palette = group(g, [0, 4.62, 0.36])
+  const palette = group(g, [0, 4.62, 0.5])
   oval(palette, '#fff0d2', [0, 0, 0], [0.62, 0.46, 0.05])
   ;[terracotta, '#f1b24a', blue, olive].forEach((c, i) => oval(palette, c, [-0.34 + i * 0.22, 0.14 - Math.abs(i - 1.5) * 0.08, 0.05], [0.085, 0.085, 0.03], undefined, 10))
+}
+/** Windows on the flanks of a town house, seen from the plaza and from above. */
+function sides(g: T.Object3D, h: number, glass: Paint) {
+  for (const side of [-1, 1])
+    for (let y = 1.9, k = 0; y < h - 1; y += (h - 3.6) / 2, k++)
+      for (const z of [-1.15, -2.8]) {
+        const p = group(g, [side * 3.47, y, z], [0, (side * Math.PI) / 2, 0])
+        part(p, cream, [0, 0, 0.02], [0.95, 1.4, 0.08])
+        part(p, (k + (z < -2 ? 1 : 0)) % 2 ? glass : '#516678', [0, 0, 0.05], [0.78, 1.22, 0.05], 'F')
+        part(p, cream, [0, 0, 0.07], [0.05, 1.22, 0.04], 'RLF')
+        part(p, cream, [0, -0.75, 0.06], [1.08, 0.09, 0.14])
+      }
 }
 /** Journey: the hotel, dressed as a gallery of milestones. */
 function hotel(s: Site) {
@@ -159,6 +191,7 @@ function hotel(s: Site) {
   facade(g, [0, 0, 0], 2, true)
   entry(s, [0, 0, 0.3], 1.02, 2.25, '#33506e')
   board(g, s.stop, [0, 3.25, 0.32], 5.4)
+  sides(g, 10, '#516678')
   // A rising line of milestones climbs the front of the building.
   const line: V[] = [-2.9, -1.45, 0, 1.45, 2.9].map((x, i) => [x, 5.85 + i * 0.42, 0.36])
   tube(g, gold, line, 0.035, 6)
@@ -177,12 +210,21 @@ function workshop(s: Site) {
   const { g } = s
   box(g, '#cf7f58', [0, 2.2, -3], [9, 4.4, 6])
   for (let y = 0.5; y < 4.3; y += 0.62) box(g, '#bd6b48', [0, y, 0.006], [9, 0.045, 0.02])
+  // A few bricks burnt darker or paler than their neighbours.
+  for (let i = 0; i < 46; i++) {
+    const row = i % 6,
+      x = ((i * 2.399) % 8.4) - 4.3
+    for (const k of [0, 1]) box(g, ['#b9623f', '#dc946b', '#c26f4a'][(i + k) % 3], [x + k * 0.21, 0.66 + row * 0.62 + k * 0.17, 0.004], [0.38, 0.13, 0.02])
+  }
+  gutter(g, '#4b5b66', 4.5, 0.2, 9.1, 1)
   box(g, cream, [0, 4.42, -3], [9.24, 0.2, 6.24])
   for (let i = 0; i < 3; i++) {
     const x = -3 + i * 3
     gable(g, '#cf7f58', [x, 4.5, -3], 3, 1.75, 6, 'x', 0.04)
     const fall = group(g, [x + 0.04, 5.44, -3], [0, 0, -Math.atan2(1.75, 2.88)])
     box(fall, slate, [0, 0, 0], [3.4, 0.14, 6.24])
+    // Standing seams, as on a metal roof.
+    for (let k = 0; k <= 8; k++) box(fall, '#536783', [0, 0.09, (k / 8 - 0.5) * 6.1], [3.4, 0.07, 0.05])
     box(g, cream, [x - 1.44, 5.3, -3], [0.1, 1.6, 6.02])
     for (let k = -2; k <= 2; k++) box(g, k % 2 ? lateWindow : litWindow, [x - 1.5, 5.28, -3 + k * 1.15], [0.08, 1.2, 0.98])
   }
@@ -206,8 +248,8 @@ function workshop(s: Site) {
   box(g, '#a86a42', [-3.4, 0.82, 1.5], [1.7, 0.12, 0.8])
   for (const x of [-4.1, -2.7]) for (const z of [1.2, 1.8]) box(g, '#8a5233', [x, 0.4, z], [0.1, 0.8, 0.1])
   for (let i = 0; i < 4; i++) cyl(g, [terracotta, gold, blue, olive][i], [-3.95 + i * 0.36, 1.03, 1.5], 0.11, 0.3, 0.11, undefined, 10)
-  box(g, '#b98250', [3.9, 0.36, 1.1], [0.8, 0.72, 0.7])
-  box(g, '#a4703f', [3.75, 0.95, 1.05], [0.56, 0.46, 0.5], 0, [0, 0.3, 0])
+  crate(g, [3.9, 0, 1.1], [0.8, 0.72, 0.7])
+  crate(g, [3.75, 0.72, 1.05], [0.56, 0.46, 0.5], 0.3)
 }
 /** Content: a small art-deco picture house. */
 function cinema(s: Site) {
@@ -272,6 +314,7 @@ function atelier(s: Site) {
   facade(g, [0, 0, 0], 1, true)
   entry(s, [0, 0, 0.3], 1.02, 2.25, '#8e2f22')
   board(g, s.stop, [0, 3.25, 0.32], 5.4)
+  sides(g, 7.84, lateWindow)
   easel(g, [-2.9, 0, 2.2], 0.5, '#f1b24a')
   const plinth = group(g, [3.05, 0, 2])
   box(plinth, '#fff0d2', [0, 0.42, 0], [0.7, 0.84, 0.7])
@@ -328,6 +371,9 @@ function hall(s: Site) {
   }
   planter(g, [-3.6, 0, 0.9], 1.1)
   planter(g, [3.6, 0, 0.9], 1.1)
+  // Feet for the columns, capitals where the sign leaves room, and a row of blocks under the cornice.
+  for (const x of [-5.9, -1.05, 1.05, 5.9]) for (const [y, r] of [[0.09, 0.27], [0.24, 0.23], [3.33, 0.25]]) if (y < 1 || Math.abs(x) > 3) cyl(g, cream, [x, y, 0.16], r, 0.16, r, undefined, 14)
+  for (let i = -19; i <= 19; i++) if (Math.abs(i) > 9) box(g, cream, [i * 0.31, 3.36, 0.06], [0.16, 0.13, 0.14])
 }
 /** Contact: the café, with a post box for anyone who would rather write. */
 function cafe(s: Site) {
@@ -335,6 +381,7 @@ function cafe(s: Site) {
   facade(g, [0, 0, 0], 0, true)
   entry(s, [0, 0, 0.3], 1.02, 2.25, '#1f534c')
   board(g, s.stop, [0, 3.25, 0.32], 5.4)
+  sides(g, 9, litWindow)
   const post = group(g, [3.35, 0, 2.3])
   cyl(post, terracotta, [0, 0.72, 0], 0.27, 1.44, 0.3, undefined, 18)
   oval(post, terracotta, [0, 1.44, 0], [0.29, 0.16, 0.29])
@@ -348,6 +395,12 @@ function clubhouse(s: Site) {
   cyl(g, olive, [0, 0.35, -4], 3.84, 0.7, 3.84, undefined, 36)
   for (const y of [3.55, 4.4]) cyl(g, cream, [0, y, -4], 3.95, 0.16, 3.95, undefined, 36)
   cyl(g, '#6f7d3d', [0, 5.75, -4], 0.5, 2.6, 4.3, undefined, 36)
+  // Shingles: each course flares out over the next.
+  for (let k = 0; k < 8; k++) {
+    const t = k / 8,
+      r = 0.5 + 3.8 * t
+    cyl(g, k % 2 ? '#788743' : '#69763a', [0, 7.05 - 2.6 * (t + 1 / 16) + 0.045, -4], r + 0.02, 0.335, r + 3.8 / 8 + 0.075, undefined, 36)
+  }
   cyl(g, cream, [0, 7.25, -4], 0.5, 0.5, 0.5, undefined, 14)
   cyl(g, terracotta, [0, 7.8, -4], 0.02, 0.7, 0.72, undefined, 14)
   oval(g, gold, [0, 8.25, -4], [0.14, 0.14, 0.14])
@@ -379,11 +432,7 @@ function clubhouse(s: Site) {
     rope.slice(1, -1).forEach((p) => oval(g, lantern, [p[0], p[1] - 0.09, p[2]], [0.09, 0.11, 0.09], undefined, 9))
     rod(g, '#8a5a3c', [side * 4.2, 0, 1.5], [side * 4.2, 3.35, 1.5], 0.06)
   }
-  for (const x of [-2.7, 2.9]) {
-    cyl(g, terracotta, [x, 0.62, 0.95], 0.48, 0.08, 0.48, undefined, 20)
-    cyl(g, iron, [x, 0.3, 0.95], 0.05, 0.6)
-    for (const d of [-0.75, 0.75]) cyl(g, olive, [x + d, 0.4, 1.1], 0.22, 0.1, 0.22, undefined, 14)
-  }
+  for (const x of [-2.7, 2.9]) bistro(g, iron, olive, terracotta, [x, 0, 1], x < 0 ? 0.15 : -0.15)
 }
 /** Aditi's own front door. Unlike the others this one has a room behind it. */
 function apartment(s: Site, cosy: T.Group) {
@@ -404,8 +453,15 @@ function apartment(s: Site, cosy: T.Group) {
   for (const side of [-1, 1]) {
     const r = group(g, [side * 1.98, 7.02, -2.65], [0, 0, -side * tilt])
     box(r, '#b8573c', [0, 0.14, 0], [slab, 0.22, 6.5])
-    for (let i = 0; i < 7; i++) box(r, '#a94d34', [(i / 6 - 0.5) * (slab - 0.3), 0.27, 0], [0.09, 0.06, 6.5])
+    // Clay tiles run from the ridge to the eaves, over the slab that holds them.
+    const row = group(r, [(-side * slab) / 2, 0.255, 0], [0, (side * Math.PI) / 2, 0])
+    mesh(row, tiles({ span: () => 3.28, length: slab + 0.05, tile: [0.4, 0.45], lift: 0.055, barrel: 0.06, seed: 71 + side }), tinted('#cc6242'), [0, 0, 0])
+    // Barge boards close the gable ends; a gutter catches what runs off.
+    for (const z of [-3.27, 3.27]) box(r, '#8f3d29', [0, 0.13, z], [slab + 0.02, 0.3, 0.07])
+    rod(g, '#8a5a48', [side * 4.08, 5.46, -5.8], [side * 4.08, 5.46, 0.55], 0.075, 7)
   }
+  for (let i = 0; i < 14; i++) cyl(g, i % 2 ? '#c25a3c' : '#b4523a', [0, 8.72, 0.32 - i * 0.457], 0.17, 0.49, 0.19, [Math.PI / 2, 0, 0], 8)
+  pots(g, '#c4694a', [2.1, 9.22, -3.7], 0.8, 3)
   box(g, '#a4573f', [2.1, 8.1, -3.7], [0.75, 2, 0.75])
   box(g, cream, [2.1, 9.15, -3.7], [0.95, 0.16, 0.95])
   // Upstairs: a round window, shutters and a small balcony.
@@ -417,9 +473,11 @@ function apartment(s: Site, cosy: T.Group) {
     pane(g, [x, 4.35, 0], 1.05, 1.45, litWindow)
     pane(g, [x, 1.65, 0], 1.2, 1.5, litWindow)
     for (const side of [-1, 1]) {
-      box(g, '#5b7f99', [x + side * 0.88, 4.35, 0.08], [0.46, 1.6, 0.09])
-      box(g, '#5b7f99', [x + side * 0.95, 1.65, 0.08], [0.46, 1.65, 0.09])
+      shutter(g, blue, '#6d91aa', [x + side * 0.88, 4.35, 0.07], 0.46, 1.6, 10)
+      shutter(g, blue, '#6d91aa', [x + side * 0.95, 1.65, 0.07], 0.46, 1.65, 10)
     }
+    hood(g, cream, [x, 5.16, 0.02], 1.4, 'key')
+    railing(g, iron, [x, 3.42, 0.46], 1.3, 0.34, 9)
     flowerbox(g, [x, 3.42, 0.24])
     flowerbox(g, [x, 0.68, 0.24])
   }
@@ -437,7 +495,11 @@ function apartment(s: Site, cosy: T.Group) {
   box(g, iron, [1.05, 2.78, 0.42], [0.28, 0.07, 0.28])
   box(g, '#c98a5a', [0, 0.03, 1.4], [1.5, 0.05, 2.1])
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 7; i++) box(g, '#fff0d2', [side * (1.75 + i * 0.32), 0.42, 2.7], [0.13, 0.84 + (i % 2) * 0.1, 0.07])
+    for (let i = 0; i < 7; i++) {
+      const tall = 0.84 + (i % 2) * 0.1
+      box(g, '#fff0d2', [side * (1.75 + i * 0.32), 0.42, 2.7], [0.13, tall, 0.07])
+      cyl(g, '#fff0d2', [side * (1.75 + i * 0.32), 0.47 + tall / 2, 2.7], 0.005, 0.1, 0.092, [0, Math.PI / 4, 0], 4).scale.z = 0.54
+    }
     box(g, '#fff0d2', [side * 2.7, 0.5, 2.68], [2.1, 0.08, 0.05])
   }
   planter(g, [-1.35, 0, 0.7], 0.9)

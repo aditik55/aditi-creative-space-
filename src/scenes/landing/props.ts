@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {box,group,oval,ring,cyl,rod,tube,random,type V} from '../../lib/model'
+import {box,group,mesh,oval,ring,cyl,rod,tube,random,type V} from '../../lib/model'
+import {keycap} from '../../lib/detail'
 import {art,shadow,texture} from '../../lib/surface'
 const cream='#ffebc7', gold='#e9a34b', rose='#de6746'
 export const colors=[rose,'#548480','#e7a14a','#8c5263','#5988a7',cream]
@@ -26,6 +27,8 @@ export function plant(p:T.Group,pos:V,s:number,hanging=false){
 export function book(p:T.Group,pos:V,color:string,vert=false,ang=0){
   const g=group(p,pos,[0,vert?0:ang,vert?1.57+ang:0])
   box(g,cream,[0,0,0],[.56,.084,.36],.015)
+  // Leaves of paper show at the open edges; a shelved book hides them.
+  if(!vert)for(const y of [-.031,-.018,-.004,.011,.024])box(g,'#e3c493',[0,y,-.001],[.5625,.0035,.3625])
   for(const y of [-.048,.048])box(g,color,[0,y,0],[.58,.016,.39],.006)
   box(g,color,[0,0,.185],[.58,.111,.04],.019)
   for(const x of [-.22,-.19,.23])box(g,gold,[x,0,.207],[.009,.088,.003])
@@ -113,10 +116,11 @@ export function computer(p:T.Group){
   shadow(k,[0,-.015,0],1.99,.74)
   box(k,'#bd715d',[0,.016,0],[1.42,.068,.45],.033)
   box(k,'#ffd1a7',[0,.047,0],[1.42,.048,.45],.02)
+  const key=keycap(.081,.052,.071),bar=keycap(.535,.052,.071)
   for(let j=0;j<5;j++)for(let i=0;i<15;i++){
     if(j===4&&i>4&&i<10)continue
     const space=j===4&&i===4
-    box(k,i===0||i===14||space?'#f59576':j===0?'#ffd3a9':'#fff1da',[space?0:(i-7)*.091,.088,(j-2)*.081],[space?.535:.081,.052,.071],.012)
+    mesh(k,space?bar:key,i===0||i===14||space?'#f59576':j===0?'#ffd3a9':'#fff1da',[space?0:(i-7)*.091,.088,(j-2)*.081],[(j-2)*-.035,0,0])
   }
   shadow(p,[1.29,.006,.86],.43,.44)
   oval(p,cream,[1.29,.029,.86],[.113,.078,.174],[0,-.27,0])
