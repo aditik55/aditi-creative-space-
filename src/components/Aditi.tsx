@@ -43,8 +43,8 @@ function assemble(scene: T.Object3D) {
   return (merged = root)
 }
 
-type AditiProps = { pose?: Pose; greeting?: number; walker?: Walker }
-export function Aditi({ pose = 'sit', greeting = 0, walker }: AditiProps) {
+type AditiProps = { pose?: Pose; greeting?: number; walker?: Walker; casts?: boolean }
+export function Aditi({ pose = 'sit', greeting = 0, walker, casts = true }: AditiProps) {
   const { scene, animations } = useGLTF('/models/aditi.glb')
   const actor = useMemo(() => {
     const root = clone(assemble(scene))
@@ -52,12 +52,13 @@ export function Aditi({ pose = 'sit', greeting = 0, walker }: AditiProps) {
       if (!(o instanceof T.Mesh)) return
       o.receiveShadow = true
       // The painted eyes and smile lie flat on the face, so they cast nothing.
-      o.castShadow = !(o.material as T.Material).transparent
+      // The city draws its shadows only once, so there she brings a moving one of her own.
+      o.castShadow = casts && !(o.material as T.Material).transparent
       // The dress moves with the skeleton, away from its stored bounds.
       if (o instanceof T.SkinnedMesh) o.frustumCulled = false
     })
     return root
-  }, [scene])
+  }, [scene, casts])
   const cast = useMemo(
     () => new Cast(new T.AnimationMixer(actor), prepareClips(animations)),
     [actor, animations],

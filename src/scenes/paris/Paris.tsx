@@ -6,6 +6,7 @@ import { Aditi } from '../../components/Aditi'
 import { Walker } from '../../lib/gait'
 import { breeze, grown } from '../../lib/garden'
 import { surround } from '../../lib/pbr'
+import { Silhouette } from '../../lib/silhouette'
 import { shadow } from '../../lib/surface'
 import { Atmosphere, type Mood } from './Atmosphere'
 import { prepare } from './city'
@@ -27,6 +28,7 @@ const blend = Object.fromEntries(
   Object.entries(tones).map(([key, pair]) => [key, pair.map((c) => new T.Color(c))]),
 ) as Record<keyof typeof tones, T.Color[]>
 /** Where the tower stands: straight down the avenue, across the river. */
+const sun = { position: new T.Vector3(-22, 38, 40), target: new T.Vector3(0, 0, 16) }
 const site = { position: new T.Vector3(0, 0, -40), turn: 0.24, scale: 1.75 }
 
 const vortex = {
@@ -78,6 +80,7 @@ type ParisProps = {
 }
 export default function Paris({ route, stop, reading, evening, trip, rich, visit, leave, ready }: ParisProps) {
   const actor = useRef<T.Group>(null)
+  const body = useRef<T.Group>(null)
   const lights = {
     fog: useRef<T.Fog>(null),
     sky: useRef<T.HemisphereLight>(null),
@@ -104,6 +107,7 @@ export default function Paris({ route, stop, reading, evening, trip, rich, visit
   const walker = useMemo(() => new Walker(pace, ground), [])
   const past = useRef({ cuts: -1, warm: 0 }).current
   const contact = useMemo(() => (softShadow ??= shadow(new T.Group(), [0.1, 0.05, 0], 1.7, 1.15).parent!), [])
+  const outline = useMemo(() => new Silhouette(sun.position.clone().sub(sun.target)), [])
   const portal = useMemo(
     () => new T.ShaderMaterial({ ...vortex, uniforms: { open: { value: 0 }, time: { value: 0 } } }),
     [],
@@ -123,21 +127,24 @@ export default function Paris({ route, stop, reading, evening, trip, rich, visit
     () => () => {
       portal.dispose()
       halo.dispose()
+      outline.dispose()
     },
-    [portal, halo],
+    [portal, halo, outline],
   )
   // Compile off the main thread while the city is hidden. Drawing it straight
   // away froze the page for more than half a second.
   const [compiled, setCompiled] = useState(false)
   useEffect(() => {
     let live = true
+    outline.wear(body.current!)
+    outline.prepare(gl)
     gl.compileAsync(scene3, camera)
       .catch(() => {})
       .then(() => live && setCompiled(true))
     return () => {
       live = false
     }
-  }, [gl, scene3, camera])
+  }, [gl, scene3, camera, outline])
   useEffect(() => {
     if (compiled) ready('paris')
   }, [compiled, ready])
@@ -233,6 +240,11 @@ export default function Paris({ route, stop, reading, evening, trip, rich, visit
     // Only now, with her body in place, can her feet hold on to the ground.
     walker.solve()
     actor.current.visible = enter < 0.7
+    // By day the sun draws her on the ground; by evening only the soft patch beneath her feet remains.
+    actor.current.updateWorldMatrix(true, false)
+    const far = camera.position.distanceToSquared(actor.current.position) > 45 * 45
+    outline.draw(gl, here.x, walker.height, here.z, actor.current.visible && compiled ? 1 - e : 0, still ? 1 : far ? 20 : 2)
+    contact.scale.setScalar(0.62 + e * 0.38)
 
     const phase = arrival(enter)
     const [lx, lz] = enter > 0.1 ? before(places[last], -2.6, 1.1) : [here.x + 1.1, here.z + 2.1]
@@ -271,20 +283,21 @@ export default function Paris({ route, stop, reading, evening, trip, rich, visit
       <hemisphereLight ref={lights.sky} args={['#fff5e0', '#ffd1b2', 1.95]} />
       <directionalLight
         ref={lights.sun}
-        position={[-22, 38, 40]}
-        target-position={[0, 0, 16]}
+        position={sun.position}
+        target-position={sun.target}
         intensity={2.3}
         color="#ffe8c9"
         castShadow
         shadow-mapSize={size4k(gl)}
-        shadow-camera-left={-50}
-        shadow-camera-right={50}
-        shadow-camera-top={34}
-        shadow-camera-bottom={-34}
-        shadow-camera-near={1}
-        shadow-camera-far={120}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.05}
+        // Fitted to the streets as the sun sees them; the near plane lies behind it, for the closest roofs.
+        shadow-camera-left={-47}
+        shadow-camera-right={57}
+        shadow-camera-top={35.5}
+        shadow-camera-bottom={-43.5}
+        shadow-camera-near={-6}
+        shadow-camera-far={92}
+        shadow-bias={-0.00015}
+        shadow-normalBias={0.03}
       />
       {/* A soft bounce, so façades that face away from the sun stay warm. */}
       <directionalLight ref={lights.fill} position={[14, 13, -30]} color="#ffe2c8" intensity={0.85} />
@@ -333,9 +346,10 @@ export default function Paris({ route, stop, reading, evening, trip, rich, visit
             <meshBasicMaterial colorWrite={false} depthWrite={false} />
           </mesh>
         ))}
+        <primitive object={outline.ground} />
         <group ref={actor}>
-          <group scale={0.64}>
-            <Aditi pose={gait} greeting={greeting} walker={walker} />
+          <group ref={body} scale={0.64}>
+            <Aditi pose={gait} greeting={greeting} walker={walker} casts={false} />
           </group>
           <primitive object={contact} position={[0, -1.016, 0]} />
           {/* A plain box answers the pointer; testing every triangle was slow. */}
