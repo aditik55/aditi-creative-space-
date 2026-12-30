@@ -3,14 +3,15 @@ import { use, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as T from 'three'
 import { Aditi } from '../../components/Aditi'
+import { Walker } from '../../lib/gait'
 import { shadow } from '../../lib/surface'
 import { Atmosphere, type Mood } from './Atmosphere'
 import { prepare } from './city'
 import { Labels } from './Labels'
 import { glow } from './mood'
-import { arrival, frame, newShot, step } from './path'
+import { arrival, frame, ground, newShot, step } from './path'
 import { before, last, places } from './plan'
-import type { Route } from '../../hooks/useRoute'
+import { pace, type Route } from '../../hooks/useRoute'
 import type { Trip } from '../Travel'
 
 export { prepare }
@@ -92,8 +93,8 @@ export default function Paris({ route, stop, reading, evening, trip, visit, leav
   const [hovered, hover] = useState(-1)
   const [greeting, greet] = useState(0)
   const [gait, setGait] = useState<'stand' | 'walk'>('stand')
-  const pace = useRef(1)
-  const past = useRef({ x: 0, z: 0, speed: 0, cuts: -1, warm: 0 }).current
+  const walker = useMemo(() => new Walker(pace, ground), [])
+  const past = useRef({ cuts: -1, warm: 0 }).current
   const contact = useMemo(() => (softShadow ??= shadow(new T.Group(), [0.1, 0.05, 0], 1.7, 1.15).parent!), [])
   const portal = useMemo(
     () => new T.ShaderMaterial({ ...vortex, uniforms: { open: { value: 0 }, time: { value: 0 } } }),
@@ -198,20 +199,21 @@ export default function Paris({ route, stop, reading, evening, trip, visit, leav
     const jump = shot.fresh
     frame(camera, route, shot, { aspect: size.width / size.height, height: size.height, reading, enter, dt, still })
     shot.labels(camera, size.width, size.height)
-    const moved = jump ? 0 : Math.hypot(here.x - past.x, here.z - past.z) / Math.max(delta, 0.001)
-    past.x = here.x
-    past.z = here.z
-    past.speed = T.MathUtils.damp(past.speed, moved, 14, dt)
-    // Steps match ground speed, so her feet do not skate.
-    pace.current = T.MathUtils.clamp(past.speed / 3.1, 0.75, 2.3)
-    const next = past.speed > 0.35 ? 'walk' : past.speed < 0.18 ? 'stand' : gait
-    if (next !== gait) setGait(next)
-    actor.current.position.set(here.x, 1.016, here.z)
+    // A cut to another place, unlike one that ends a walk where she already is.
+    const elsewhere = jump && Math.hypot(here.x - walker.x, here.z - walker.z) > 0.5
     const nearest = route.leg.length - route.s < route.s ? route.leg.to : (route.leg.from ?? route.leg.to)
     const facing = nearest ? places[nearest].turn : 0
-    const angle = gait === 'walk' && !still ? here.heading + (route.direction < 0 && !enter ? Math.PI : 0) : facing
-    const off = T.MathUtils.euclideanModulo(angle - actor.current.rotation.y + Math.PI, Math.PI * 2) - Math.PI
-    actor.current.rotation.y += jump || still ? off : off * (1 - Math.exp(-dt * 9))
+    const heading = here.heading + (route.direction < 0 && !enter ? Math.PI : 0)
+    if (still || elsewhere) walker.reset(here.x, here.z, gait === 'walk' && !still ? heading : facing)
+    else {
+      walker.update(here.x, here.z, heading, facing, delta, enter ? Infinity : route.direction < 0 ? route.s : route.leg.length - route.s)
+      const next = walker.walking ? 'walk' : 'stand'
+      if (next !== gait) setGait(next)
+    }
+    actor.current.position.set(here.x, 1.016 + walker.height, here.z)
+    actor.current.rotation.y = walker.yaw
+    // Only now, with her body in place, can her feet hold on to the ground.
+    walker.solve()
     actor.current.visible = enter < 0.7
 
     const phase = arrival(enter)
@@ -315,7 +317,7 @@ export default function Paris({ route, stop, reading, evening, trip, visit, leav
         ))}
         <group ref={actor}>
           <group scale={0.64}>
-            <Aditi pose={gait} greeting={greeting} pace={pace} />
+            <Aditi pose={gait} greeting={greeting} walker={walker} />
           </group>
           <primitive object={contact} position={[0, -1.016, 0]} />
           {/* A plain box answers the pointer; testing every triangle was slow. */}

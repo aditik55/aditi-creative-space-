@@ -369,7 +369,7 @@ function headAt(angle, y) {
 const steps = (parts) => parts.flatMap(([from, to, n], i) => Array.from({ length: n + (i === parts.length - 1 ? 1 : 0) }, (_, k) => lerp(from, to, k / n)))
 const step = (k) => lerp(-0.25, 0.05, k / 66)
 const rows = steps([[-0.296, -0.29, 3], [-0.29, -0.25, 8], [-0.25, step(25), 25], [step(25), step(36), 33], [step(36), step(45), 18], [step(45), 0.05, 21], [0.05, 0.33, 22], [0.33, 0.348, 4]])
-const half = steps([[0, (0.72 * 13) / 31, 26], [(0.72 * 13) / 31, 0.72, 18], [0.72, Math.PI, 20]])
+const half = steps([[0, (0.72 * 13) / 31, 26], [(0.72 * 13) / 31, 0.72, 18], [0.72, 1.2, 4], [1.2, Math.PI, 10]])
 const columns = [...half.slice(1).reverse().map((a) => -a), ...half]
 const headGeometry = surface(
   (u, v) => headAt(columns[Math.round(u * (columns.length - 1))], rows[Math.round(v * (rows.length - 1))]),
@@ -639,9 +639,11 @@ for (const s of [-1, 1]) {
 
 // ---------- Legs and sandals ----------
 const sole = -1.5875
+// The pelvis carries the legs. The torso stays its neighbour, so both can turn apart in a walk.
+const pelvis = joint(character, 'Pelvis', [0, 0.14, 0])
 for (const s of [-1, 1]) {
   const side = s === 1 ? 'R' : 'L'
-  const hip = joint(character, 'Hip' + side, [s * 0.128, 0.14, 0])
+  const hip = joint(pelvis, 'Hip' + side, [s * 0.128, 0, 0])
   const thigh = group(hip)
   limb(thigh, skin, [[0, -0.1, 0, 0.09, 0.09], [0, -0.35, 0, 0.085, 0.085], [0, -0.66, 0, 0.076, 0.076]], 14)
   batch(thigh)
@@ -650,12 +652,19 @@ for (const s of [-1, 1]) {
     floor = sole - 0.14 + 0.66
   oval(calf, skin, [0, 0, 0], [0.083, 0.085, 0.085], undefined, 22)
   limb(calf, skin, [[0, -0.01, 0, 0.078, 0.08], [0, -0.2, -0.016, 0.081, 0.087], [0, -0.4, -0.014, 0.06, 0.064], [0, -0.62, -0.004, 0.041, 0.046], [0, -0.74, 0, 0.041, 0.05]], 20)
+  batch(calf)
+  // The foot turns at the ankle. Its parts are still drawn from the knee down.
+  const ankle = joint(knee, 'Ankle' + side, [0, -0.74, 0])
+  // The dress below the knee. It rests on the shin, and only a walk lets it hang more freely.
+  joint(knee, 'Hem' + side, [0, 0, 0])
+  const foot = group(ankle, [0, 0.74, 0])
+  oval(foot, skin, [0, -0.74, 0], [0.04, 0.042, 0.047], undefined, 16)
   // Foot, angled down from a raised heel.
-  limb(calf, skin, [[0, -0.79, -0.052, 0.036, 0.042], [0, -0.785, 0.02, 0.041, 0.05], [0, -0.835, 0.105, 0.05, 0.036], [0, -0.886, 0.19, 0.058, 0.026], [0, -0.902, 0.262, 0.053, 0.018]], 18, 34)
+  limb(foot, skin, [[0, -0.79, -0.052, 0.036, 0.042], [0, -0.785, 0.02, 0.041, 0.05], [0, -0.835, 0.105, 0.05, 0.036], [0, -0.886, 0.19, 0.058, 0.026], [0, -0.902, 0.262, 0.053, 0.018]], 18, 34)
   for (let i = 0; i < 5; i++) {
     const x = s * (i - 2) * -0.0215
-    oval(calf, skin, [x, -0.9, 0.268 - Math.abs(i - 0.6) * 0.009], [i ? 0.0115 : 0.0165, 0.0145, 0.026], undefined, 12)
-    oval(calf, nail, [x, -0.889, 0.281 - Math.abs(i - 0.6) * 0.009], [i ? 0.007 : 0.0105, 0.0045, 0.009], [0.3, 0, 0], 8)
+    oval(foot, skin, [x, -0.9, 0.268 - Math.abs(i - 0.6) * 0.009], [i ? 0.0115 : 0.0165, 0.0145, 0.026], undefined, 12)
+    oval(foot, nail, [x, -0.889, 0.281 - Math.abs(i - 0.6) * 0.009], [i ? 0.007 : 0.0105, 0.0045, 0.009], [0.3, 0, 0], 8)
   }
   const profile = new T.Shape()
   profile.moveTo(-0.098, floor)
@@ -679,20 +688,20 @@ for (const s of [-1, 1]) {
   base.computeVertexNormals()
   // Lift by the bevel so the shoe rests on the ground.
   base.translate(0, 0.012, 0)
-  mesh(calf, base, cork, [0, 0, 0])
-  const band = (rows, w) => tube(calf, pink, rows, w, 8)
+  mesh(foot, base, cork, [0, 0, 0])
+  const band = (rows, w) => tube(foot, pink, rows, w, 8)
   for (const k of [0, 1]) band([[-0.062, -0.92, 0.19 + k * 0.022], [-0.055, -0.872, 0.185 + k * 0.022], [0, -0.849, 0.178 + k * 0.022], [0.055, -0.872, 0.185 + k * 0.022], [0.062, -0.92, 0.19 + k * 0.022]], 0.0165)
-  for (const k of [0, 1]) ring(calf, pink, [0, -0.716 + k * 0.02, -0.002], 0.05, 0.0135, [1.57 + 0.08, 0, 0])
+  for (const k of [0, 1]) ring(foot, pink, [0, -0.716 + k * 0.02, -0.002], 0.05, 0.0135, [1.57 + 0.08, 0, 0])
   band([[0, -0.72, -0.053], [0, -0.77, -0.082], [0, -0.835, -0.092]], 0.026)
-  oval(calf, pearl, [s * 0.058, -0.708, 0.008], [0.008, 0.014, 0.012], undefined, 10)
-  batch(calf)
+  oval(foot, pearl, [s * 0.058, -0.708, 0.008], [0.008, 0.014, 0.012], undefined, 10)
+  batch(foot)
 }
 batch(body)
 
 // ---------- Skinned dress ----------
 {
   character.updateMatrixWorld(true)
-  const names = ['Torso', 'HipL', 'HipR', 'KneeL', 'KneeR']
+  const names = ['Torso', 'HipL', 'HipR', 'HemL', 'HemR', 'Pelvis']
   const bones = names.map((n) => character.getObjectByName(n))
   const p = dressGeometry.attributes.position,
     index = [],
@@ -700,10 +709,14 @@ batch(body)
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i)
     const legs = 1 - smoothstep(y, -0.04, 0.36),
-      right = smoothstep(x, -0.11, 0.11),
-      shin = 1 - smoothstep(y, -0.66, -0.38)
+      // Below the hips each leg carries its own side, or a stride would pull the cloth through it.
+      seam = lerp(0.055, 0.11, smoothstep(y, -0.45, 0.1)),
+      right = smoothstep(x, -seam, seam),
+      shin = 1 - smoothstep(y, -0.66, -0.38),
+      waist = smoothstep(y, 0.15, 0.6)
     const all = [
-      [0, 1 - legs],
+      [0, (1 - legs) * waist],
+      [5, (1 - legs) * (1 - waist)],
       [1, legs * (1 - right) * (1 - shin)],
       [2, legs * right * (1 - shin)],
       [3, legs * (1 - right) * shin],

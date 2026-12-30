@@ -1,6 +1,6 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three'
-import type { Route } from '../../hooks/useRoute'
-import { along, before, outward, places } from './plan'
+import { glide, pace, type Route } from '../../hooks/useRoute'
+import { along, before, last, outward, places, plaza, rightward, type Leg, type XZ } from './plan'
 import { views } from './views'
 
 const { smoothstep, damp, lerp } = MathUtils
@@ -19,10 +19,14 @@ export interface Shot {
   labels: (camera: PerspectiveCamera, width: number, height: number) => void
 }
 export const newShot = (): Shot => ({ aim: new Vector3(), fov: 45, shift: 0, settled: 0, fresh: true, labels: () => {} })
+/** The walk through the door: when it starts and ends on the 0 to 1 timeline, and its length in seconds. */
+export const entering = { from: 0.14, to: 0.7, seconds: 6.2 }
+const setOff = pace.ramp / ((entering.to - entering.from) * entering.seconds)
 /** Phases of the walk through Aditi's own door, as the timeline runs 0 to 1. */
 export const arrival = (enter: number) => ({
   door: smoothstep(enter, 0.03, 0.27),
-  walk: smoothstep(enter, 0.2, 0.7),
+  // She sets off gently and is still walking when she disappears inside.
+  walk: glide(MathUtils.clamp((enter - entering.from) / (entering.to - entering.from), 0, 1), setOff, 0),
   portal: smoothstep(enter, 0.42, 0.72),
   near: smoothstep(enter, 0.02, 0.52),
   through: smoothstep(enter, 0.6, 1) ** 1.6,
@@ -110,20 +114,46 @@ export function frame(camera: PerspectiveCamera, route: Route, shot: Shot, now: 
   else camera.clearViewOffset()
   camera.updateProjectionMatrix()
 }
+/** How high the ground is where she puts her feet. Edges follow city.ts and buildings.ts. */
+export function ground(x: number, z: number) {
+  if (Math.hypot(x - plaza.center[0], z - plaza.center[1]) < plaza.radius) return 0.034
+  const home = places[last],
+    dx = x - home.front[0],
+    dz = z - home.front[1]
+  if (Math.abs(dx) + Math.abs(dz) > 8) return 0
+  const [ox, oz] = outward(home),
+    [rx, rz] = rightward(home)
+  const out = dx * ox + dz * oz,
+    wide = Math.abs(dx * rx + dz * rz)
+  if (out > 0.03 && out < 0.73 && wide < 1.1) return 0.1
+  if (out > 0.35 && out < 2.45 && wide < 0.75) return 0.055
+  if (out <= 0.03 && out > -4.65 && wide < 2) return 0.04
+  return 0
+}
+/** From where she stands to the back of her room, with the corners rounded off. */
+let indoors: Leg | undefined
+function wayIn(x: number, z: number) {
+  if (indoors && indoors.points[0][0] === x && indoors.points[0][1] === z) return indoors
+  const home = places[last]
+  let points: XZ[] = [[x, z], before(home, 2.1, 0.25), before(home, 0.5), before(home, -4.1)]
+  for (let pass = 0; pass < 4; pass++)
+    points = points.flatMap((p, i): XZ[] => {
+      const a = points[i - 1],
+        b = points[i + 1]
+      return a && b ? [toward(p, a), toward(p, b)] : [p]
+    })
+  const marks = [0]
+  for (let i = 1; i < points.length; i++) marks.push(marks[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
+  return (indoors = { points, marks, length: marks[marks.length - 1], from: null, to: last, corners: [], links: [] })
+}
+const toward = (p: XZ, q: XZ): XZ => [p[0] + (q[0] - p[0]) * 0.25, p[1] + (q[1] - p[1]) * 0.25]
 /** Aditi's position and heading, including the last steps through the door. */
 export function step(route: Route, enter: number) {
   const { x, z, heading } = along(route.leg, route.s)
   if (!enter) return { x, z, heading }
-  const home = places[places.length - 1],
-    { walk } = arrival(enter)
-  const path = [[x, z], before(home, 2.1, 0.25), before(home, 0.5), before(home, -4.1)]
-  const t = walk * 3,
-    i = Math.min(2, Math.floor(t)),
-    [a, b] = [path[i], path[i + 1]]
-  const [ox, oz] = outward(home)
-  return {
-    x: lerp(a[0], b[0], t - i),
-    z: lerp(a[1], b[1], t - i),
-    heading: walk > 0 ? Math.atan2(b[0] - a[0], b[1] - a[1]) : Math.atan2(ox, oz),
-  }
+  const { walk } = arrival(enter)
+  if (!walk) return { x, z, heading: places[last].turn }
+  // By distance, so she neither rushes nor dawdles in the doorway.
+  const way = wayIn(x, z)
+  return along(way, walk * way.length)
 }

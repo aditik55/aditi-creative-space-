@@ -1,9 +1,10 @@
 import { useGLTF } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useMemo, useEffect, useRef } from 'react'
+import { useMemo, useEffect, useLayoutEffect, useRef } from 'react'
 import * as T from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { Cast } from '../lib/cast'
+import type { Walker } from '../lib/gait'
 import { fuse } from '../lib/model'
 
 type Pose = 'sit' | 'monitor' | 'walk' | 'stand'
@@ -33,7 +34,7 @@ const skin = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.46 })
 function assemble(scene: T.Object3D) {
   if (merged) return merged
   const root = clone(scene)
-  const names = /^(Torso|Head|Eyes|Smile|(Upper|Fore|Hand|Hip|Knee)[LR])$/
+  const names = /^(Torso|Pelvis|Head|Eyes|Smile|(Upper|Fore|Hand|Hip|Knee|Ankle|Hem)[LR])$/
   const joints: T.Group[] = []
   root.traverse((o) => {
     if (names.test(o.name)) joints.push(o as T.Group)
@@ -42,8 +43,8 @@ function assemble(scene: T.Object3D) {
   return (merged = root)
 }
 
-type AditiProps = { pose?: Pose; greeting?: number; pace?: { current: number } }
-export function Aditi({ pose = 'sit', greeting = 0, pace }: AditiProps) {
+type AditiProps = { pose?: Pose; greeting?: number; walker?: Walker }
+export function Aditi({ pose = 'sit', greeting = 0, walker }: AditiProps) {
   const { scene, animations } = useGLTF('/models/aditi.glb')
   const actor = useMemo(() => {
     const root = clone(assemble(scene))
@@ -68,6 +69,8 @@ export function Aditi({ pose = 'sit', greeting = 0, pace }: AditiProps) {
     return node && { node, base: node.quaternion.clone(), yaw: 0, pitch: 0 }
   }, [actor])
   const greeted = useRef(greeting)
+
+  useLayoutEffect(() => walker?.attach(actor), [walker, actor])
 
   const fresh = useRef(true)
   useEffect(() => {
@@ -125,8 +128,8 @@ export function Aditi({ pose = 'sit', greeting = 0, pace }: AditiProps) {
     if (reduced) return
     const step = Math.min(dt, 0.12)
     // The mixer skips unchanged values, so hand it back its own pose first.
+    walker?.restore()
     head?.node.quaternion.copy(head.base)
-    if (pace) cast.get('Walk').timeScale = pace.current
     cast.update(step)
     if (!head) return
     head.base.copy(head.node.quaternion)

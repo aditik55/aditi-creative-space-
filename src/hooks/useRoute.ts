@@ -2,6 +2,40 @@ import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from '
 import gsap from 'gsap'
 import { last, legBetween, legFrom, places, type Leg } from '../scenes/paris/plan'
 
+/** How Aditi gets about, in metres and seconds. Tune her walk here. */
+export const pace = {
+  /** Her steady walking speed, and the length of one step at that speed. */
+  cruise: 2.3,
+  step: 0.9,
+  /** Time to reach that speed, and again to stop. */
+  ramp: 0.7,
+  /** The longest walk shown from start to end. Beyond it, light bridges the middle. */
+  longest: 13,
+  /** What remains visible of a longer walk: setting off, and arriving. */
+  leaving: 2.5,
+  arriving: 3.5,
+  /** Impatient scrolling or tapping speeds a walk up by this much. */
+  hurry: 1.3,
+}
+/** Share of the way covered at time t (0 to 1), when speeding up and slowing down take these shares of it. */
+export function glide(t: number, up: number, down: number) {
+  const top = 1 / (1 - (up + down) / 2)
+  const ramp = (u: number, r: number) => u / 2 - (r * Math.sin((Math.PI * u) / r)) / (2 * Math.PI)
+  if (t < up) return top * ramp(t, up)
+  if (t > 1 - down) return 1 - top * ramp(1 - t, down)
+  return top * (t - up / 2)
+}
+/** A walk at cruising speed, with a short ramp at either end. */
+export function stroll(metres: number, starts = true, stops = true) {
+  const { cruise, ramp } = pace
+  const ends = Number(starts) + Number(stops)
+  // Too short to reach full speed: ramp up, then straight down again.
+  const duration =
+    metres < (cruise * ramp * ends) / 2 ? Math.max(0.2, Math.sqrt((2 * ends * metres * ramp) / cruise)) : metres / cruise + (ramp * ends) / 2
+  const share = Math.min(ramp / duration, 1 / Math.max(ends, 1))
+  return { duration, ease: (t: number) => glide(t, starts ? share : 0, stops ? share : 0) }
+}
+
 export const stops = places.map((p) => p.nav)
 /** Where Aditi is: a stretch of street, and how far along it. */
 export type Route = { leg: Leg; s: number; value: number; direction: number; cuts: number }
@@ -68,7 +102,7 @@ export function useRoute({ enabled, locked, initialStop, stills, flash }: Option
       const leg = atRest ? legBetween(from, to) : legFrom(route.leg, route.s, to)
       Object.assign(route, { leg, s: 0, direction: 1 })
       const run = gsap.timeline({ onComplete: arrive })
-      if (leg.length < 34) run.to(route, { s: leg.length, duration: Math.min(3.1, 1.05 + leg.length / 13), ease: 'sine.inOut' })
+      if (leg.length <= pace.longest) run.to(route, { s: leg.length, ...stroll(leg.length) })
       else {
         // Far apart: set off, let the light bridge the gap, and stroll up.
         const veil = { light: 0 },
@@ -76,14 +110,14 @@ export function useRoute({ enabled, locked, initialStop, stills, flash }: Option
             if (flash.current) flash.current.style.opacity = String(veil.light)
           }
         run
-          .to(route, { s: 6, duration: 0.85, ease: 'sine.in' })
+          .to(route, { s: pace.leaving, ...stroll(pace.leaving, true, false) })
           .to(veil, { light: 1, duration: 0.3, ease: 'power1.in', onUpdate: show }, '-=0.3')
           .call(() => {
-            route.s = leg.length - 7
+            route.s = leg.length - pace.arriving
             route.cuts++
           })
-          .to(veil, { light: 0, duration: 0.45, ease: 'power1.out', onUpdate: show }, '+=0.05')
-          .to(route, { s: leg.length, duration: 1.25, ease: 'sine.out' }, '<')
+          .to(route, { s: leg.length, ...stroll(pace.arriving, false, true) })
+          .to(veil, { light: 0, duration: 0.45, ease: 'power1.out', onUpdate: show }, '<0.05')
       }
       travel.current = { to, run }
     },
@@ -134,7 +168,7 @@ export function useRoute({ enabled, locked, initialStop, stills, flash }: Option
       setStop(near)
       setMoving(Math.abs(route.value - near) > 0.05)
     }
-    const hurry = () => travel.current?.run.timeScale(1.7)
+    const hurry = () => travel.current?.run.timeScale(pace.hurry)
     const down = () => {
       touching = true
       hurry()

@@ -3,15 +3,15 @@ export function motion(){
   const clips=[]
   function clip(name,duration,poses){
     const tracks=Object.entries(poses).map(([key,values])=>{
-      const times=values.map((_,i)=>i*duration/(values.length-1))
+      const times=values.map((_,i)=>i*duration/Math.max(1,values.length-1))
       if(key.includes('.'))return new T.VectorKeyframeTrack(key,times,values.flat())
       return new T.QuaternionKeyframeTrack(key+'.quaternion',times,values.flatMap(v=>new T.Quaternion().setFromEuler(new T.Euler(...v)).toArray()))
     })
     clips.push(new T.AnimationClip(name,duration,tracks))
   }
-  const still=[0,0,0]
+  const still=[0,0,0],hips=[0,.14,0]
   clip('SeatedIdle',4,{
-    'Torso.position':[still,[0,.021,0],still],
+    'Torso.position':[still,[0,.021,0],still],'Pelvis.position':[hips,[0,.161,0],hips],Pelvis:[still],AnkleL:[still],AnkleR:[still],
     UpperL:[[-.98,0,-.2],[-.95,0,-.21],[-.98,0,-.2]],
     ForeL:[[-.58,0,.34],[-.61,0,.34],[-.58,0,.34]],HandL:[[.08,0,0]],
     HipL:[[-1.55,0,0]],HipR:[[-1.55,0,0]],KneeL:[[1.55,0,0]],KneeR:[[1.55,0,0]]
@@ -32,14 +32,16 @@ export function motion(){
     UpperR:[[0,-.43,.93],[-.5,-.29,.61],[-1,0,.24]],
     ForeR:[[.22,0,1.97],[-.6,0,.71],[-.83,0,-.23]]
   })
-  const rest={HandL:[[0,1.05,0]],HandR:[[0,-1.05,0]],UpperL:[[0,0,-.2]],UpperR:[[0,0,.2]],ForeL:[[-.092,0,0]],ForeR:[[-.092,0,0]],HipL:[still],HipR:[still],KneeL:[still],KneeR:[still]}
+  const rest={HandL:[[0,1.05,0]],HandR:[[0,-1.05,0]],UpperL:[[0,0,-.2]],UpperR:[[0,0,.2]],ForeL:[[-.092,0,0]],ForeR:[[-.092,0,0]],HipL:[still],HipR:[still],KneeL:[still],KneeR:[still],AnkleL:[still],AnkleR:[still],Pelvis:[still],'Pelvis.position':[hips]}
   clip('StandingIdle',3,{...rest,'Torso.position':[still,[0,.022,0],still],Head:[greet,[-.04,.12,0],greet]})
-  const walk={'Torso.position':[still,[0,.05,0],still,[0,.05,0],still],Head:[[0,0,.04],[0,0,-.04],[0,0,.04]]}
+  // The carriage of a walk. src/lib/gait.ts adds the steps, the turning hips and the swinging arms to it.
+  const walk={'Torso.position':[still],'Pelvis.position':[hips],Pelvis:[still],Head:[still]}
   for(const s of [-1,1]){
     const side=s>0?'R':'L'
     walk['Hip'+side]=[s,0,-s,0,s].map(i=>[i*.37,0,0])
     walk['Knee'+side]=(s>0?[.12,.56,.1,.03,.12]:[.1,.03,.12,.56,.1]).map(i=>[i,0,0])
-    walk['Upper'+side]=[s,0,-s,0,s].map(i=>[-i*.34,0,s*.2])
+    walk['Ankle'+side]=[still]
+    walk['Upper'+side]=[[0,0,s*.2]]
     walk['Fore'+side]=[[-.27,0,0]]
     walk['Hand'+side]=[[0,s*-1.15,0]]
   }

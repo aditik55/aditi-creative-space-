@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert'
 import { motion } from './motion.mjs'
 import { Cast } from '../src/lib/cast.ts'
 const rig = new T.Group()
-for (const name of ['Torso', 'Head', 'Eyes', 'Smile', 'UpperL', 'UpperR', 'ForeL', 'ForeR', 'HandL', 'HandR', 'HipL', 'HipR', 'KneeL', 'KneeR']) {
+for (const name of ['Torso', 'Head', 'Eyes', 'Smile', 'UpperL', 'UpperR', 'ForeL', 'ForeR', 'HandL', 'HandR', 'HipL', 'HipR', 'KneeL', 'KneeR', 'Pelvis', 'AnkleL', 'AnkleR']) {
   const joint = new T.Group()
   joint.name = name
   if (name.startsWith('Hip')) joint.rotation.x = -1.55
