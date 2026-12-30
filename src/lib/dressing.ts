@@ -9,3 +9,5 @@ export const dressing:Prop[]=[
   ['bistro',16.4,20.3,.5,1],
   ['bistro',-13.5,20.4,-.35,1],
 ]
+/** Grass: x, z, width and depth. */
+export const lawns:[number,number,number,number][]=[[24,27,20,5.4],[-24,27,20,5.4],[38.6,26,3,4]]

@@ -22,8 +22,11 @@ export function mesh(p:T.Object3D,geo:T.BufferGeometry,c:Paint,pos:V,rot?:V){
 export function box(p:T.Object3D,c:Paint,pos:V,size:V,r=0,rot?:V,n=2){
   return mesh(p,r?new RoundedBoxGeometry(...size,n,r):new T.BoxGeometry(...size),c,pos,rot)
 }
+/** One sphere per level of detail: every oval is that sphere, scaled. */
+const balls=new Map<number,T.SphereGeometry>()
 export function oval(p:T.Object3D,c:Paint,pos:V,size:V,rot?:V,n=20){
-  const o=mesh(p,new T.SphereGeometry(1,n,Math.ceil(n*.72)),c,pos,rot)
+  if(!balls.has(n))balls.set(n,new T.SphereGeometry(1,n,Math.ceil(n*.72)))
+  const o=mesh(p,balls.get(n)!,c,pos,rot)
   o.scale.set(...size);return o
 }
 export function cyl(p:T.Object3D,c:Paint,pos:V,r:number,h:number,r2=r,rot?:V,n=24){
@@ -66,6 +69,7 @@ export function random(seed:number){
   return ()=>{ seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296 }
 }
 
+const white=new T.Color('#ffffff')
 type Matte=T.MeshStandardMaterial|T.MeshLambertMaterial
 const plain=(m:T.Material):m is T.MeshStandardMaterial=>m instanceof T.MeshStandardMaterial
   &&!m.map&&!m.transparent&&!m.userData.live&&m.roughness>.5&&m.metalness===0
@@ -77,7 +81,7 @@ const plain=(m:T.Material):m is T.MeshStandardMaterial=>m instanceof T.MeshStand
 export function fuse(root:T.Group,matte:Matte,into:T.Group=root,skip?:(o:T.Object3D)=>boolean){
   root.updateWorldMatrix(true,true)
   const inverse=root.matrixWorld.clone().invert()
-  const groups=new Map<T.Material,T.BufferGeometry[]>(),found:T.Mesh[]=[]
+  const groups=new Map<T.Material,T.Mesh[]>(),found:T.Mesh[]=[]
   const visit=(o:T.Object3D)=>{
     if(o!==root&&skip?.(o))return
     if(o instanceof T.Mesh)found.push(o)
@@ -86,36 +90,51 @@ export function fuse(root:T.Group,matte:Matte,into:T.Group=root,skip?:(o:T.Objec
   visit(root)
   // Details are added after the wall they sit on. Drawing them first spares the wall beneath.
   for(const o of found.reverse()){
-    const source=o.material as T.Material,solid=plain(source)
-    const g:T.BufferGeometry=o.geometry.clone()
-    g.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld))
-    for(const name of Object.keys(g.attributes))
-      if(!['position','normal',...(solid?[]:['uv'])].includes(name)&&!(name==='color'&&source.vertexColors))g.deleteAttribute(name)
-    g.morphAttributes={}
-    const count=g.attributes.position.count
-    if(!g.index)g.setIndex(Array.from({length:count},(_,i)=>i))
-    if(!solid&&!g.attributes.uv)g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(count*2),2))
-    if(solid){
-      const c=source.color,had=g.attributes.color,colors=new Float32Array(count*3)
-      for(let i=0;i<count;i++){
-        colors[i*3]=c.r*(had?had.getX(i):1);colors[i*3+1]=c.g*(had?had.getY(i):1);colors[i*3+2]=c.b*(had?had.getZ(i):1)
-      }
-      g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-    }
-    // Mirrored parts need their winding flipped once the transform is baked in.
-    if(o.matrixWorld.determinant()<0){
-      const index=g.index!
-      for(let i=0;i<index.count;i+=3){const a=index.getX(i);index.setX(i,index.getX(i+2));index.setX(i+2,a)}
-    }
-    const key=solid?matte:source
+    const source=o.material as T.Material,key=plain(source)?matte:source
     if(!groups.has(key))groups.set(key,[])
-    groups.get(key)!.push(g)
+    groups.get(key)!.push(o)
   }
+  const merged=[...groups].map(([m,list])=>[m,join(list,inverse,m===matte)] as const)
   found.forEach(o=>o.removeFromParent())
   if(into===root&&!skip)root.clear()
-  for(const [m,list] of groups){
-    mesh(into,mergeGeometries(list),m,[0,0,0])
-    list.forEach(g=>g.dispose())
-  }
+  for(const [m,geo] of merged)mesh(into,geo,m,[0,0,0])
   return into
+}
+/** Write every mesh straight into one set of arrays. Copying each of thousands of parts first took far longer. */
+function join(list:T.Mesh[],inverse:T.Matrix4,solid:boolean){
+  let vertices=0,corners=0
+  for(const {geometry:g} of list){vertices+=g.attributes.position.count;corners+=(g.index??g.attributes.position).count}
+  const pos=new Float32Array(vertices*3),nor=new Float32Array(vertices*3)
+  const tint=solid||(list[0].material as T.Material).vertexColors?new Float32Array(vertices*3):undefined
+  const uv=solid?undefined:new Float32Array(vertices*2)
+  const index=vertices>65535?new Uint32Array(corners):new Uint16Array(corners)
+  const m=new T.Matrix4(),turn=new T.Matrix3()
+  let v=0,n=0
+  for(const o of list){
+    const g=o.geometry as T.BufferGeometry,p=g.attributes.position,q=g.attributes.normal,t=g.attributes.uv,count=p.count
+    const {r,g:green,b}=solid?(o.material as T.MeshStandardMaterial).color:white
+    const had=(o.material as T.Material).vertexColors||solid?g.attributes.color:undefined
+    const e=m.multiplyMatrices(inverse,o.matrixWorld).elements,k=turn.getNormalMatrix(m).elements
+    for(let i=0;i<count;i++){
+      const at=(v+i)*3,x=p.getX(i),y=p.getY(i),z=p.getZ(i),nx=q.getX(i),ny=q.getY(i),nz=q.getZ(i)
+      pos[at]=e[0]*x+e[4]*y+e[8]*z+e[12];pos[at+1]=e[1]*x+e[5]*y+e[9]*z+e[13];pos[at+2]=e[2]*x+e[6]*y+e[10]*z+e[14]
+      const a=k[0]*nx+k[3]*ny+k[6]*nz,c=k[1]*nx+k[4]*ny+k[7]*nz,d=k[2]*nx+k[5]*ny+k[8]*nz,l=Math.sqrt(a*a+c*c+d*d)||1
+      nor[at]=a/l;nor[at+1]=c/l;nor[at+2]=d/l
+      if(tint){tint[at]=had?r*had.getX(i):r;tint[at+1]=had?green*had.getY(i):green;tint[at+2]=had?b*had.getZ(i):b}
+      if(uv&&t){uv[(v+i)*2]=t.getX(i);uv[(v+i)*2+1]=t.getY(i)}
+    }
+    // Mirrored parts need their winding flipped once the transform is baked in.
+    const total=(g.index??p).count,flip=o.matrixWorld.determinant()<0
+    for(let i=0;i<total;i++){
+      const j=flip?i-i%3+2-i%3:i
+      index[n+i]=v+(g.index?g.index.getX(j):j)
+    }
+    v+=count;n+=total
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('normal',new T.BufferAttribute(nor,3))
+  if(uv)geo.setAttribute('uv',new T.BufferAttribute(uv,2))
+  if(tint)geo.setAttribute('color',new T.BufferAttribute(tint,3))
+  geo.setIndex(new T.BufferAttribute(index,1))
+  return geo
 }

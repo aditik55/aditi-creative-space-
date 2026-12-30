@@ -7,18 +7,25 @@ export function tinted(color:string){
   if(!shades.has(color))shades.set(color,new T.MeshStandardMaterial({color,roughness:.72,vertexColors:true}))
   return shades.get(color)!
 }
-const sides='RLUDFB'
+const sides='RLUDFB',shells=new Map<string,T.BufferGeometry>()
 /**
  * A box with only the faces that can be seen: Right, Left, Up, Down, Front, Back.
  * Trim is repeated thousands of times, and its hidden faces cost as much as the others.
  */
 export function part(p:T.Object3D,c:Paint,pos:V,size:V,keep='RLUDF',rot?:V){
-  const whole=new T.BoxGeometry(...size),geo=new T.BufferGeometry(),faces=[...sides].flatMap((f,i)=>keep.includes(f)?[i]:[])
-  for(const [name,n] of [['position',3],['normal',3],['uv',2]] as const){
-    const all=whole.attributes[name].array
-    geo.setAttribute(name,new T.Float32BufferAttribute(faces.flatMap(i=>[...all.slice(i*4*n,(i+1)*4*n)]),n))
+  if(!shells.has(keep)){
+    const whole=new T.BoxGeometry(1,1,1),geo=new T.BufferGeometry(),faces=[...sides].flatMap((f,i)=>keep.includes(f)?[i]:[])
+    for(const [name,n] of [['position',3],['normal',3],['uv',2]] as const){
+      const all=whole.attributes[name].array
+      geo.setAttribute(name,new T.Float32BufferAttribute(faces.flatMap(i=>[...all.slice(i*4*n,(i+1)*4*n)]),n))
+    }
+    geo.setIndex(faces.flatMap((_,k)=>[0,2,1,2,3,1].map(v=>k*4+v)));shells.set(keep,geo)
   }
-  geo.setIndex(faces.flatMap((_,k)=>[0,2,1,2,3,1].map(v=>k*4+v)))
+  // Every box with the same faces shares all but its corners.
+  const shell=shells.get(keep)!,geo=new T.BufferGeometry(),unit=shell.attributes.position.array,at=new Float32Array(unit.length)
+  for(let i=0;i<at.length;i++)at[i]=unit[i]*size[i%3]
+  geo.setAttribute('position',new T.BufferAttribute(at,3));geo.setAttribute('normal',shell.attributes.normal)
+  geo.setAttribute('uv',shell.attributes.uv);geo.setIndex(shell.index)
   return mesh(p,geo,c,pos,rot)
 }
 /** A slim wire ring; the general `ring` has five times the triangles. */

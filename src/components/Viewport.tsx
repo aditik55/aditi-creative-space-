@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { Sharpness } from './Sharpness'
+import { phone, struggling } from '../lib/tier'
 import { Workspace } from '../scenes/landing/Workspace'
 import { Travel, homeward, outbound, wormhole, type Trip } from '../scenes/Travel'
 import { placeOf, type Place, type Stage } from '../hooks/useJourney'
@@ -62,6 +63,12 @@ export default function Viewport({
   const place = placeOf(stage)
   // Start crisp, then trade pixels for smoothness only on devices that need it.
   const [sharpness, setSharpness] = useState(1)
+  // Two tiers of detail. A device that falls to the simpler one stays there: nothing flickers in and out.
+  const [rich, setRich] = useState(!phone)
+  const adjust = (level: number) => {
+    setSharpness(level)
+    if (level < struggling) setRich(false)
+  }
   const best = Math.min(devicePixelRatio, innerWidth < 680 ? 1.35 : 1.5)
   const dpr = Math.max(0.75, best * (0.65 + 0.35 * sharpness))
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -94,7 +101,7 @@ export default function Viewport({
         <color attach="background" args={['#ffdcad']} />
 
         {!reduced && (
-          <Sharpness place={place} level={sharpness} change={setSharpness} />
+          <Sharpness place={place} level={sharpness} change={adjust} />
         )}
         {!reduced && place === 'studio' && <Prepare />}
         <Suspense fallback={null}>
@@ -111,6 +118,7 @@ export default function Viewport({
             <Paris
               route={route}
               trip={trip}
+              rich={rich}
               stop={stop}
               evening={evening}
               reading={reading}

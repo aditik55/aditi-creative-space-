@@ -3,11 +3,14 @@ import {box,cyl,fuse,group,mesh,oval,random,ring,rod,tube,type V} from '../../li
 import {shadow,texture} from '../../lib/surface'
 import {knead,turf} from '../../lib/displace'
 import {bistro,crate,tinted} from '../../lib/detail'
-import {dressing} from '../../lib/dressing'
+import {dressing,lawns} from '../../lib/dressing'
+import {blossom,fallen,scatter,tuft,type Copy} from '../../lib/garden'
+import {phone} from '../../lib/tier'
 import {facade,flowerbox,lamp,rear} from './architecture'
 import {build,paintSigns,planter,type Door} from './buildings'
 import {pbr,relief} from '../../lib/pbr'
 import {lantern,matte} from './mood'
+import {ground as level} from './path'
 import {houses,lamps,places,plaza,streets,trees,type XZ} from './plan'
 
 function bridge(p:T.Group,x:number){
@@ -166,7 +169,49 @@ function garland(g:T.Group,a:V,b:V){
   rope.slice(1,-1).forEach(p=>oval(g,lantern,[p[0],p[1]-.1,p[2]],[.09,.11,.09],undefined,8))
 }
 
-export interface City{world:T.Group;doors:Door[]}
+/**
+ * Grass, wild flowers and fallen leaves: small copies that the graphics card places by itself.
+ * They bring their own seeds and cast no shadows.
+ */
+function meadow(){
+  const rng=random(2207),pick=<A,>(list:A[])=>list[Math.floor(rng()*list.length)],turn=()=>rng()*Math.PI*2
+  const greens=['#86a24a','#97b154','#7a9a45','#a9bb5c','#8fa84c'],petals=['#fff4dc','#fff4dc','#ee7b5c','#f7c657','#e9a3a0']
+  const autumn=['#c9c04a','#dcae49','#9eb53a','#e0924a','#c9763f'],grass:Copy[]=[],flowers:Copy[]=[],leaves:Copy[]=[]
+  const trunk=(x:number,z:number)=>trees.some(([tx,tz])=>Math.hypot(tx-x,tz-z)<.3)
+  for(const [x,z,w,d] of lawns){
+    // Grass stands thicker in some places than in others; flowers gather where it is thin.
+    for(let i=-w/2+.4;i<w/2-.3;i+=.42)for(let j=-d/2+.4;j<d/2-.3;j+=.42){
+      const px=x+i+rng()*.36,pz=z+j+rng()*.36,thick=.5+.5*Math.sin(px*.9+Math.sin(pz*1.3)*1.4)*Math.cos(pz*.8+px*.23)
+      if(trunk(px,pz))continue
+      if(rng()<.28+thick*.6)grass.push({at:[px,.185,pz],turn:turn(),size:.15+thick*.09+rng()*.05,color:pick(greens),tall:.8+rng()*.5})
+      else if(rng()<.42)flowers.push({at:[px,.185,pz],turn:turn(),size:.17+rng()*.09,color:pick(petals)})
+    }
+  }
+  for(const [x,z,h] of trees){
+    const onLawn=Math.abs(z-27)<3
+    // A few blades find their way up around each trunk in the street.
+    if(!onLawn)for(let i=0;i<7;i++){
+      const a=i/7*Math.PI*2+rng(),r=.2*h+.07+rng()*.16
+      grass.push({at:[x+Math.cos(a)*r,0,z+Math.sin(a)*r],turn:turn(),size:.12+rng()*.09,color:pick(greens),tall:.8+rng()*.5})
+    }
+    for(let i=0;i<14;i++){
+      const a=rng()*Math.PI*2,r=.4+Math.sqrt(rng())*2.3*h,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r,size=.13+rng()*.07
+      const lawnAt=lawns.find(([lx,lz,w,d])=>Math.abs(px-lx)<w/2-.2&&Math.abs(pz-lz)<d/2-.2)
+      if(pz<-5.3||solid(px,pz)||!lawnAt&&lawns.some(([lx,lz,w,d])=>Math.abs(px-lx)<w/2+.2&&Math.abs(pz-lz)<d/2+.2))continue
+      leaves.push({at:[px,lawnAt?.215:level(px,pz)+.032,pz],turn:turn(),size,color:pick(autumn)})
+    }
+  }
+  const all=new T.Group();all.add(scatter(tuft(),grass),scatter(blossom(),flowers),scatter(fallen(),leaves,26))
+  return all
+}
+const footprints=[...places.slice(1).map(p=>[...p.front,p.turn,p.size[0],p.size[1]]),...houses.map(([x,z,t])=>[x,z,t*Math.PI/180,7,4])]
+/** Whether a spot lies inside, or right up against, a building. */
+const solid=(x:number,z:number)=>footprints.some(([fx,fz,turn,w,d])=>{
+  const c=Math.cos(turn),n=Math.sin(turn),lx=(x-fx)*c-(z-fz)*n,lz=(x-fx)*n+(z-fz)*c
+  return Math.abs(lx)<w/2+.2&&lz<.9&&lz>-d-.3
+})
+
+export interface City{world:T.Group;doors:Door[];extras?:T.Group}
 let promise:Promise<City>|undefined
 /** Built in short steps so the introduction stays responsive meanwhile. */
 export function prepare(){return promise??=construct()}
@@ -223,7 +268,7 @@ async function construct():Promise<City>{
   })
   await chunk(g=>{
     fountain(g);kiosk(g,-9.4,23.6)
-    lawn(g,24,27,20,5.4);lawn(g,-24,27,20,5.4);lawn(g,38.6,26,3,4)
+    for(const at of lawns)lawn(g,...at)
     for(const [x,z,t] of [[-6.6,12,2.1],[6.8,19.2,-1.9],[-6.4,19.4,1.9],[18,22.8,Math.PI],[26,22.8,Math.PI],[-17.5,22.8,Math.PI],[-31,22.9,Math.PI]] as const)bench(g,[x,z],t)
     for(const [x,z] of [[-3.4,2.9],[3.4,2.9],[-3,24],[3,24],[11.6,18.7],[-11.6,18.7],[4.4,37.2],[-25.4,19.4]] as const)planter(g,[x,0,z],1.05)
     for(let i=0;i<9;i++){
@@ -265,6 +310,8 @@ async function construct():Promise<City>{
   canopy(trees.map(([x,z,h])=>[x,Math.abs(z-27)<3?.18:0,z,h]),[12,9],15)
   await breathe()
   canopy(Array.from({length:35},(_,i):[number,number,number,number]=>[(i-17)*2.5,0,-22.2-rng()*1.2,.6+rng()*.5]).filter(([x])=>[-24,0,24].every(b=>Math.abs(x-b)>2)),[9,6],11)
+  const extras=phone?undefined:meadow()
+  if(extras)world.add(extras)
   // Merged meshes all start out at the origin. Move each one's origin to its middle,
   // so that three.js can draw the nearest first and skip whatever they hide.
   const middle=new T.Vector3()
@@ -277,5 +324,5 @@ async function construct():Promise<City>{
   // Nothing here moves on its own, so three.js need not recompute it.
   world.traverse(o=>{o.matrixAutoUpdate=false})
   doors.forEach(d=>{d.hinge.matrixAutoUpdate=true})
-  return {world,doors}
+  return {world,doors,extras}
 }

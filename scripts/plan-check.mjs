@@ -2,7 +2,7 @@
 import { strict as assert } from 'node:assert'
 import { along, before, houses, lamps, last, legBetween, legFrom, places, plaza, stand, trees } from '../src/scenes/paris/plan.ts'
 import { views } from '../src/scenes/paris/views.ts'
-import { dressing } from '../src/lib/dressing.ts'
+import { dressing, lawns } from '../src/lib/dressing.ts'
 const solids = [
   ...places.slice(1).map((p) => ({ name: p.name, front: p.front, turn: p.turn, w: p.size[0], d: p.size[1] })),
   ...houses.map(([x, z, t], i) => ({ name: 'house ' + i, front: [x, z], turn: (t * Math.PI) / 180, w: 7, d: 4 })),
@@ -32,6 +32,8 @@ for (let a = 0; a <= last; a++) for (let b = 0; b <= last; b++) {
     for (const [kind, x, z, , r] of dressing) if (Math.hypot(x - p.x, z - p.z) < r + 0.45) problems.add(what + ` meets ${kind} ${x},${z}`)
     // The camera strolls 6.4 m behind; a lamp any closer would fill the frame.
     if (s > 5 && s < leg.length - 5) for (const [x, z] of lamps) if (Math.hypot(x - p.x, z - p.z) < 1.15) problems.add(what + ` brushes lamp ${x},${z}`)
+    // Tall grass and flowers grow here; she keeps to the streets.
+    for (const [x, z, w, d] of lawns) if (Math.abs(p.x - x) < w / 2 + 0.3 && Math.abs(p.z - z) < d / 2 + 0.3) problems.add(what + ` crosses lawn ${x},${z}`)
     if (Math.hypot(p.x - plaza.center[0], p.z - plaza.center[1]) < plaza.fountain + 0.6) problems.add(what + ' meets the fountain')
   }
   // A visitor can change their mind anywhere along the way.

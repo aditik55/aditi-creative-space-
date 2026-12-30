@@ -4,6 +4,7 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as T from 'three'
 import { Aditi } from '../../components/Aditi'
 import { Walker } from '../../lib/gait'
+import { breeze, grown } from '../../lib/garden'
 import { surround } from '../../lib/pbr'
 import { shadow } from '../../lib/surface'
 import { Atmosphere, type Mood } from './Atmosphere'
@@ -68,12 +69,14 @@ type ParisProps = {
   reading: boolean
   evening: boolean
   trip: Trip
+  /** False on phones and on devices that have needed to save work. */
+  rich: boolean
   visit: (stop: number) => void
   /** Steps through the front door. Missing while that is already happening. */
   leave?: () => void
   ready: (place: 'paris') => void
 }
-export default function Paris({ route, stop, reading, evening, trip, visit, leave, ready }: ParisProps) {
+export default function Paris({ route, stop, reading, evening, trip, rich, visit, leave, ready }: ParisProps) {
   const actor = useRef<T.Group>(null)
   const lights = {
     fog: useRef<T.Fog>(null),
@@ -82,14 +85,16 @@ export default function Paris({ route, stop, reading, evening, trip, visit, leav
     fill: useRef<T.DirectionalLight>(null),
     lamp: useRef<T.PointLight>(null),
   }
-  const { world, doors } = use(prepare())
+  const gl = useThree((s) => s.gl)
+  // Before the first compile, so that every shader is built with its reflections; and
+  // before waiting for the city, because the browser still has files to fetch meanwhile.
+  const city = prepare()
+  useMemo(() => surround(gl), [gl])
+  const { world, doors, extras } = use(city)
   const { scene } = useGLTF('/models/eiffel.glb')
   const reduced = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)'), [])
   const camera = useThree((s) => s.camera) as T.PerspectiveCamera
-  const gl = useThree((s) => s.gl)
   const scene3 = useThree((s) => s.scene)
-  // Before the first compile, so that every shader is built with its reflections.
-  useMemo(() => surround(gl), [gl])
   const invalidate = useThree((s) => s.invalidate)
   const mood = useRef<Mood>({ evening: evening ? 1 : 0, time: 4 }).current
   const shot = useMemo(newShot, [])
@@ -184,6 +189,12 @@ export default function Paris({ route, stop, reading, evening, trip, visit, leav
       invalidate()
     }
     if (!still) mood.time += dt
+    breeze.value = mood.time
+    // Losing the extras is a one-way street, and it happens softly.
+    if (extras?.visible && !rich) {
+      grown.value = still ? 0 : Math.max(0, grown.value - dt * 0.8)
+      extras.visible = grown.value > 0
+    }
     const goal = evening ? 1 : 0
     mood.evening = still ? goal : T.MathUtils.damp(mood.evening, goal, 2.4, dt)
     const e = mood.evening
