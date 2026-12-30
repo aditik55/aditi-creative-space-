@@ -271,13 +271,11 @@ function relief(m, y) {
   z -= 0.012 * bump(m, y, 0.125, 0.004, 0.05, 0.036)
   z += 0.015 * bump(m, y, 0.108, -0.002, 0.043, 0.024)
   z -= 0.004 * along(m, y, [0.07, 0.024], [0.108, 0.036], 0.006) + 0.004 * along(m, y, [0.108, 0.036], [0.152, 0.022], 0.006)
-  // Nose: bridge, ball and wings, tucked in underneath
-  z += 0.012 * bump(m, y, 0, 0.0, 0.02, 0.05)
-  z += 0.02 * along(m, y, [0, -0.01], [0, -0.08], 0.024) * smoothstep(-y, -0.03, 0.08)
-  z += 0.03 * bump(m, y, 0, -0.084, 0.027, 0.029)
-  z += 0.017 * bump(m, y, 0.028, -0.096, 0.0135, 0.015)
-  z -= 0.005 * bump(m, y, 0.049, -0.098, 0.009, 0.018)
-  z -= 0.004 * bump(m, y, 0.012, -0.121, 0.026, 0.01)
+  // Soft foot of the nose, level with the painted eyes and the top of the lips
+  z += 0.0225 * bump(m, y, 0, -0.071, 0.0234, 0.0707) * smoothstep(m, 0, 0.031) * smoothstep(y, -0.08, -0.041)
+  z += 0.00095 * bump(m, y, 0, -0.1345, 0.019, 0.0105)
+  // Faint groove between the nose and the lip
+  z -= 0.0012 * bump(m, y, 0, -0.128, 0.007, 0.012) * smoothstep(y, -0.137, -0.13)
   // Cheeks lifted by the smile, with a soft fold beside the mouth
   z += 0.015 * bump(m, y, 0.12, -0.095, 0.052, 0.046)
   z -= 0.003 * along(m, y, [0.058, -0.112], [0.094, -0.148], 0.016)
@@ -296,23 +294,82 @@ function relief(m, y) {
   z += 0.01 * bump(m, y, 0, -0.26, 0.042, 0.022)
   return z
 }
+// The nose is a soft form of its own: every part is a distance, melted into the next.
+const melt = (a, b, k) => Math.min(a, b) - (Math.max(k - Math.abs(a - b), 0) ** 2 / k) * 0.25
+const egg = (x, y, z, [cx, cy, cz], [rx, ry, rz]) => {
+  const k = Math.hypot((x - cx) / rx, (y - cy) / ry, (z - cz) / rz)
+  return (k - 1) * Math.min(rx, ry, rz)
+}
+const bridge = curve([
+  // height, front of the bridge, its radius
+  [-0.092, 0.258, 0.019],
+  [-0.075, 0.2515, 0.018],
+  [-0.055, 0.2425, 0.0175],
+  [-0.03, 0.234, 0.0165],
+  [0.0, 0.2285, 0.015],
+  [0.03, 0.2215, 0.014],
+  [0.055, 0.208, 0.013],
+])
+/** 1 in the middle of a nostril: a shallow oval on the underside. */
+const nostril = (m, y, z) => bump(m, z, 0.0148, 0.2375, 0.0062, 0.0078) * smoothstep(-y, 0.104, 0.11)
+/** Distance from a point to the nose. m is the distance from the centre. */
+function noseAt(m, y, z) {
+  const at = clamp(y, -0.092, 0.055),
+    [front, r] = bridge(at)
+  let d = (Math.hypot(m, y - at, z - front + r) - r) * 0.9
+  d = melt(d, egg(m, y, z, [0, -0.0915, 0.2465], [0.02, 0.0168, 0.0175]), 0.014)
+  // Side walls, so the tip and the wings sit on one body
+  d = melt(d, egg(m, y, z, [0, -0.095, 0.224], [0.033, 0.027, 0.02]), 0.02)
+  d = melt(d, egg(m, y, z, [0, -0.1097, 0.2305], [0.0085, 0.0085, 0.0145]), 0.01)
+  d = melt(d, egg(m, y, z, [0.0265, -0.1035, 0.23], [0.0135, 0.0135, 0.0165]), 0.012)
+  return d + 0.0035 * nostril(m, y, z)
+}
+/** Draws the face out onto the nose, along lines that spread from inside the head. */
+function nose(x, y, z) {
+  if (Math.abs(x) > 0.07 || y < -0.137 || y > 0.08) return [x, y, z]
+  const fall = Math.min(0, y + 0.088),
+    dx = x / 0.026,
+    dy = fall / 0.026,
+    long = Math.hypot(dx, dy, 1)
+  let t = 0.09
+  for (let i = 0; i < 90; i++) {
+    const px = x + (dx / long) * t,
+      py = y + (dy / long) * t,
+      pz = z + t / long
+    const blend = lerp(0.008, 0.021, smoothstep(py, -0.1, -0.05))
+    const d = melt((pz - faceAt(px, py)) * 0.9, noseAt(Math.abs(px), py, pz), blend)
+    t -= d * 0.7
+    if (t <= 0) return [x, y, z]
+  }
+  return [x + (dx / long) * t, y + (dy / long) * t, z + t / long]
+}
+/** Depth of the face without the nose, for a point near the middle. */
+function faceAt(x, y) {
+  const [w, f, b] = skullAt(y)
+  return depth(w, f, b, Math.sqrt(1 - Math.min(1, Math.abs(x) / w) ** (2 / 0.9)), x, y)
+}
+function depth(w, f, b, c, x, y) {
+  const round = Math.sign(c) * Math.abs(c) ** 0.9
+  let z = c > 0 ? f * round : b * round
+  // The jaw closes toward the chin rather than under the middle of the head.
+  const closed = 1 - smoothstep(y, -0.17, -0.02)
+  z = lerp(z, (f - b) / 2 + ((f + b) / 2) * round, closed)
+  if (c > 0) z += relief(Math.abs(x), y) * smoothstep(c, 0, 0.35)
+  return z
+}
 function headAt(angle, y) {
   const [w, f, b] = skullAt(y)
   const s = Math.sin(angle),
-    c = Math.cos(angle),
-    pinch = (v) => Math.sign(v) * Math.abs(v) ** 0.9
-  const x = w * pinch(s)
-  let z = c > 0 ? f * pinch(c) : b * pinch(c)
-  // The jaw closes toward the chin rather than under the middle of the head.
-  const closed = 1 - smoothstep(y, -0.17, -0.02)
-  z = lerp(z, (f - b) / 2 + ((f + b) / 2) * pinch(c), closed)
-  if (c > 0) z += relief(Math.abs(x), y) * smoothstep(c, 0, 0.35)
-  return [x, y, z]
+    c = Math.cos(angle)
+  const x = w * Math.sign(s) * Math.abs(s) ** 0.9,
+    z = depth(w, f, b, c, x, y)
+  return c > 0.9 ? nose(x, y, z) : [x, y, z]
 }
-// Rows and columns gather where the features are.
+// Rows and columns gather where the features are, and most of all around the nose.
 const steps = (parts) => parts.flatMap(([from, to, n], i) => Array.from({ length: n + (i === parts.length - 1 ? 1 : 0) }, (_, k) => lerp(from, to, k / n)))
-const rows = steps([[-0.296, -0.29, 3], [-0.29, -0.25, 8], [-0.25, 0.05, 66], [0.05, 0.33, 22], [0.33, 0.348, 4]])
-const half = steps([[0, 0.72, 31], [0.72, Math.PI, 20]])
+const step = (k) => lerp(-0.25, 0.05, k / 66)
+const rows = steps([[-0.296, -0.29, 3], [-0.29, -0.25, 8], [-0.25, step(25), 25], [step(25), step(36), 33], [step(36), step(45), 18], [step(45), 0.05, 21], [0.05, 0.33, 22], [0.33, 0.348, 4]])
+const half = steps([[0, (0.72 * 13) / 31, 26], [(0.72 * 13) / 31, 0.72, 18], [0.72, Math.PI, 20]])
 const columns = [...half.slice(1).reverse().map((a) => -a), ...half]
 const headGeometry = surface(
   (u, v) => headAt(columns[Math.round(u * (columns.length - 1))], rows[Math.round(v * (rows.length - 1))]),
@@ -456,7 +513,8 @@ for (const side of [-1, 1]) {
     dark = new T.Color('#241712'),
     blush = new T.Color('#e2816f')
   const shade = new T.Color('#b0654c'),
-    rose = new T.Color('#e98577')
+    rose = new T.Color('#e98577'),
+    nare = new T.Color('#8f5145')
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i),
       m = Math.abs(x)
@@ -470,10 +528,10 @@ for (const side of [-1, 1]) {
     } else if (z > 0.05) {
       const tint = (color, amount) => c.lerp(color, clamp(amount, 0, 1))
       tint(blush, 0.26 * bump(m, y, 0.122, -0.1, 0.05, 0.04))
-      tint(rose, 0.16 * bump(m, y, 0, -0.09, 0.034, 0.026))
+      tint(rose, 0.12 * bump(m, y, 0, -0.095, 0.034, 0.02))
       // Gentle shadow where the forms turn away from the light
-      tint(shade, 0.3 * bump(m, y, 0.014, -0.118, 0.018, 0.0065))
-      tint(shade, 0.2 * bump(m, y, 0.05, -0.098, 0.006, 0.015))
+      tint(shade, 0.14 * bump(m, y, 0.044, -0.104, 0.005, 0.012))
+      if (m < 0.03 && y < -0.1 && y > -0.13) tint(nare, 0.7 * smoothstep(nostril(m, y, z), 0.3, 0.85))
       tint(shade, 0.16 * along(m, y, [0.058, -0.112], [0.094, -0.148], 0.01))
       tint(shade, 0.3 * bump(m, y, 0.09, -0.155, 0.008, 0.008))
       tint(shade, 0.16 * bump(m, y, 0, -0.229, 0.045, 0.009))
