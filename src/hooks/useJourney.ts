@@ -22,6 +22,9 @@ export function useJourney(fallback: boolean) {
   const [initialStop, setInitialStop] = useState(() => Math.max(0, linkedStop()))
   const [visited, setVisited] = useState(false)
   const trip = useRef({ ...rest }).current
+  // A second click can arrive before the first one has redrawn anything.
+  const now = useRef(stage)
+  now.current = stage
   const timeline = useRef<gsap.core.Timeline | null>(null)
   const awaited = useRef<Place | null>(null)
   const flash = useRef<HTMLDivElement>(null)
@@ -80,6 +83,7 @@ export function useJourney(fallback: boolean) {
   }
   /** Through Aditi's front door and back out of the monitor. */
   function leave() {
+    if (now.current !== 'paris') return
     setVisited(true)
     if (fallback || calm()) return home()
     stop()

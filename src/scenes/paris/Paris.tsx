@@ -42,6 +42,23 @@ void main(){
   gl_FragColor=vec4(mix(dawn,c,smoothstep(edge,edge-.35,r)),1.);
 }`,
 }
+/** Lamplight around Aditi's front door. Unlit and always there, so nothing recompiles when it brightens. */
+const welcome = {
+  vertexShader: `varying vec2 at;void main(){at=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: `
+uniform float glow;
+varying vec2 at;
+void main(){
+  // Distance to the door frame, which is 1.86 wide and 2.8 high.
+  vec2 d=abs(at)-vec2(.93,1.4);
+  float edge=length(max(d,0.))+min(max(d.x,d.y),0.);
+  float halo=edge>0.?exp(-edge*4.)*smoothstep(.62,.0,edge):exp(edge*4.);
+  gl_FragColor=vec4(vec3(1.,.5,.22)*halo*glow,1.);
+}`,
+}
+/** Hover codes for things that are not buildings. */
+const herself = 99,
+  doorway = 98
 let softShadow: T.Object3D | undefined
 type ParisProps = {
   route: Route
@@ -50,9 +67,11 @@ type ParisProps = {
   evening: boolean
   trip: Trip
   visit: (stop: number) => void
+  /** Steps through the front door. Missing while that is already happening. */
+  leave?: () => void
   ready: (place: 'paris') => void
 }
-export default function Paris({ route, stop, reading, evening, trip, visit, ready }: ParisProps) {
+export default function Paris({ route, stop, reading, evening, trip, visit, leave, ready }: ParisProps) {
   const actor = useRef<T.Group>(null)
   const lights = {
     fog: useRef<T.Fog>(null),
@@ -80,7 +99,24 @@ export default function Paris({ route, stop, reading, evening, trip, visit, read
     () => new T.ShaderMaterial({ ...vortex, uniforms: { open: { value: 0 }, time: { value: 0 } } }),
     [],
   )
-  useEffect(() => () => portal.dispose(), [portal])
+  const halo = useMemo(
+    () =>
+      new T.ShaderMaterial({
+        ...welcome,
+        uniforms: { glow: { value: 0 } },
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    [],
+  )
+  useEffect(
+    () => () => {
+      portal.dispose()
+      halo.dispose()
+    },
+    [portal, halo],
+  )
   // Compile off the main thread while the city is hidden. Drawing it straight
   // away froze the page for more than half a second.
   const [compiled, setCompiled] = useState(false)
@@ -96,7 +132,14 @@ export default function Paris({ route, stop, reading, evening, trip, visit, read
   useEffect(() => {
     if (compiled) ready('paris')
   }, [compiled, ready])
-  useEffect(() => invalidate(), [compiled, evening, reading, stop, invalidate])
+  // Aditi's own door answers a click, but only while standing in front of it.
+  const inviting = !!leave && stop === last && reading
+  const ajar = inviting && hovered === doorway
+  // A mesh that disappears never says that the pointer has left it.
+  useEffect(() => {
+    if (!inviting) hover((h) => (h === doorway ? -1 : h))
+  }, [inviting])
+  useEffect(() => invalidate(), [compiled, evening, reading, stop, ajar, invalidate])
   // The sun never moves and neither do the buildings: draw their shadows once.
   useEffect(() => {
     gl.shadowMap.autoUpdate = false
@@ -120,11 +163,11 @@ export default function Paris({ route, stop, reading, evening, trip, visit, read
   }, [scene])
   const active = hovered > 0 && (hovered !== stop || !reading)
   useEffect(() => {
-    gl.domElement.style.cursor = active || hovered === 99 ? 'pointer' : ''
+    gl.domElement.style.cursor = active || ajar || hovered === herself ? 'pointer' : ''
     return () => {
       gl.domElement.style.cursor = ''
     }
-  }, [active, hovered, gl])
+  }, [active, ajar, hovered, gl])
 
   useFrame(({ size }, delta) => {
     if (!actor.current) return
@@ -153,7 +196,7 @@ export default function Paris({ route, stop, reading, evening, trip, visit, read
     const enter = trip.enter
     const here = step(route, enter)
     const jump = shot.fresh
-    frame(camera, route, shot, { aspect: size.width / size.height, reading, enter, dt, still })
+    frame(camera, route, shot, { aspect: size.width / size.height, height: size.height, reading, enter, dt, still })
     shot.labels(camera, size.width, size.height)
     const moved = jump ? 0 : Math.hypot(here.x - past.x, here.z - past.z) / Math.max(delta, 0.001)
     past.x = here.x
@@ -182,11 +225,15 @@ export default function Paris({ route, stop, reading, evening, trip, visit, read
           : at === stop && at !== last && shot.settled > 0.5 && reading
             ? 0.72
             : hovered === at || (at === stop && shot.settled > 0.5)
-              ? 0.2
+              ? at === last && ajar
+                ? 0.35
+                : 0.2
               : 0
       const swing = -open * 1.95
       hinge.rotation.y = still ? swing : T.MathUtils.damp(hinge.rotation.y, swing, enter ? 9 : 4.5, dt)
     }
+    const warmth = ajar ? 0.36 : 0
+    halo.uniforms.glow.value = still ? warmth : T.MathUtils.damp(halo.uniforms.glow.value, warmth, 6, dt)
     portal.uniforms.open.value = phase.portal
     portal.uniforms.time.value = mood.time
   })
@@ -196,6 +243,8 @@ export default function Paris({ route, stop, reading, evening, trip, visit, read
   }
   const home = places[last]
   const [px, pz] = before(home, -4.37)
+  const [hx, hz] = before(home, 0.3),
+    [dx, dz] = before(home, 0.95)
   return (
     <>
       <fog ref={lights.fog} attach="fog" args={['#ffead2', 46, 150]} />
@@ -228,6 +277,26 @@ export default function Paris({ route, stop, reading, evening, trip, visit, read
         <mesh position={[px, 1.52, pz]} rotation={[0, home.turn, 0]} material={portal}>
           <planeGeometry args={[2.1, 1.88]} />
         </mesh>
+        <mesh position={[hx, 1.4, hz]} rotation={[0, home.turn, 0]} material={halo}>
+          <planeGeometry args={[3.2, 4.1]} />
+        </mesh>
+        {/* In front of the box that answers for the whole house, or it would never hear a click. */}
+        {inviting && (
+          <mesh
+            position={[dx, 1.3, dz]}
+            rotation={[0, home.turn, 0]}
+            onClick={(e) => {
+              e.stopPropagation()
+              hover(-1)
+              leave()
+            }}
+            onPointerOver={(e) => point(e, doorway)}
+            onPointerOut={() => hover(-1)}
+          >
+            <planeGeometry args={[1.5, 2.6]} />
+            <meshBasicMaterial colorWrite={false} depthWrite={false} />
+          </mesh>
+        )}
         {places.slice(1).map((p, i) => (
           <mesh
             key={p.slug}
@@ -256,7 +325,7 @@ export default function Paris({ route, stop, reading, evening, trip, visit, read
               e.stopPropagation()
               greet((n) => n + 1)
             }}
-            onPointerOver={(e) => point(e, 99)}
+            onPointerOver={(e) => point(e, herself)}
             onPointerOut={() => hover(-1)}
           >
             <boxGeometry args={[0.9, 2.35, 0.7]} />

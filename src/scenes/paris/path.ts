@@ -29,6 +29,7 @@ export const arrival = (enter: number) => ({
 })
 export interface Moment {
   aspect: number
+  height: number
   reading: boolean
   enter: number
   dt: number
@@ -76,7 +77,9 @@ export function frame(camera: PerspectiveCamera, route: Route, shot: Shot, now: 
   const stop = left < s ? leg.to : leg.from
   shot.settled = stop ? at : 0
   // Phones keep a little lift even when closed, clear of the bottom controls.
-  const shift = !stop || now.enter ? 0 : at * (now.reading ? 1 : phone ? 0.35 : 0)
+  // On very short ones the card at Home would reach the front door, so lift that view further.
+  const lift = phone && stop === places.length - 1 ? MathUtils.clamp(325 / now.height - 0.49, 0, 0.1) * 5 : 0
+  const shift = !stop || now.enter ? 0 : at * ((now.reading ? 1 : phone ? 0.35 : 0) + lift)
   if (shot.fresh || now.still) {
     camera.position.copy(eye)
     shot.aim.copy(aim)

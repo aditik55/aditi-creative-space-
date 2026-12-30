@@ -17,6 +17,7 @@ export interface ViewportProps {
   evening: boolean
   reading: boolean
   visit: (stop: number) => void
+  leave: () => void
   failure: () => void
   enter: () => void
   ready: (place: Place) => void
@@ -54,6 +55,7 @@ export default function Viewport({
   evening,
   reading,
   visit,
+  leave,
 }: ViewportProps) {
   const place = placeOf(stage)
   // Start crisp, then trade pixels for smoothness only on devices that need it.
@@ -104,7 +106,16 @@ export default function Viewport({
               landing={stage === 'landing'}
             />
           ) : (
-            <Paris route={route} trip={trip} stop={stop} evening={evening} reading={reading} visit={visit} ready={ready} />
+            <Paris
+              route={route}
+              trip={trip}
+              stop={stop}
+              evening={evening}
+              reading={reading}
+              visit={visit}
+              leave={stage === 'paris' ? leave : undefined}
+              ready={ready}
+            />
           )}
           {/* Paris reports for itself, once its shaders have compiled. */}
           <Loaded stop={stop} ready={place === 'paris' ? undefined : ready} stage={stage} />

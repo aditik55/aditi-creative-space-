@@ -114,6 +114,34 @@ const checks = {
     assert.equal(await page.locator('nav').count(), 0)
     await page.close()
   },
+  async door() {
+    const page = await open('#home')
+    await at(page, 9)
+    await page.waitForTimeout(900)
+    const inside = page.getByRole('button', { name: 'Return home' })
+    const cursor = () => page.locator('canvas').evaluate((c) => c.style.cursor)
+    // The wall beside the door is only a wall.
+    await page.mouse.move(870, 400)
+    assert.equal(await cursor(), '')
+    await page.mouse.click(870, 400)
+    await page.waitForTimeout(500)
+    assert.equal(await inside.count(), 0, 'The wall let the visitor in')
+    // The door invites, and an eager double click opens it once.
+    await page.mouse.move(965, 570)
+    await page.waitForFunction(() => document.querySelector('canvas').style.cursor === 'pointer')
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: 'checks/living-invite.jpg', quality: 88 })
+    const from = Date.now()
+    await page.mouse.dblclick(965, 570)
+    await inside.waitFor()
+    assert.equal(await cursor(), '', 'The pointer still points at the door')
+    await page.waitForTimeout(1500)
+    await page.mouse.click(965, 570)
+    await page.locator('.cta', { hasText: 'Walk with me again' }).waitFor({ timeout: 20000 })
+    assert.ok(Date.now() - from < 17000, 'The walk home started over')
+    assert.equal(new URL(page.url()).hash, '')
+    await page.close()
+  },
   async links() {
     const page = await open('#contact')
     await at(page, 7)

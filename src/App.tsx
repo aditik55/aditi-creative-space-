@@ -85,6 +85,7 @@ export default function App() {
           evening={evening}
           reading={!moving && (open || stop === last)}
           visit={visit}
+          leave={leave}
           fallback={fallback}
           failure={failure}
           ready={ready}
