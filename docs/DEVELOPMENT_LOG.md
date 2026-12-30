@@ -124,3 +124,13 @@ Frame rates on the same computer, old and new builds measured alternately, at le
 | Walking, 390×844 | 137 | 143 |
 
 All suites passed on the production build in desktop Chrome, and the 22 stills were regenerated and compared with the earlier ones. Known limits: on narrow phones the camera still loses Aditi for about half a second at the start of some walks, as it did before. When she turns back sharply in mid-walk, her hips dip noticeably for a moment. Physical phones, Safari and Firefox remain untested.
+
+## 14 · Phones
+
+30 December 2026. On phones the site could turn into still images without walks, evening lights or buildings to tap.
+
+- **Fixed, slow connections:** after 12 seconds of loading, the site gave up on 3D for the whole visit. It now keeps loading behind the stills and switches over in place. In a simulation, 3D arrived after 19 seconds at 2.5 Mbit/s and after 35 seconds at 1.2 Mbit/s. Before, it never did.
+- **Fixed, switching apps:** phones may take the graphics away from a page in the background. The scenes are now rebuilt when the visitor returns.
+- **Fixed, stuck flash:** the white flash after the tunnel could stay up if the city took too long to load.
+- **Swiping:** one swipe is now one walk at Aditi's normal pace. Before, a flick dragged her down the street in under a second. The mouse wheel behaves as before.
+- **Checks:** new `swipe` and `slow` parts of `test:living`. Both fail on the previous build. All suites passed. Physical phones remain untested, and reduced motion still skips the walks on purpose.

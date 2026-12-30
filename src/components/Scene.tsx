@@ -39,35 +39,48 @@ class Recovery extends Component<{ children: ReactNode; onFailure: () => void },
   }
 }
 
-export function Scene({ fallback, ...props }: ViewportProps & { fallback: boolean }) {
+interface SceneProps extends ViewportProps {
+  /** 3D is not available. */
+  broken: boolean
+  /** 3D is still on its way, and still images are in use until it arrives. */
+  late: boolean
+  delayed: () => void
+  arrived: () => void
+}
+export function Scene({ broken, late, delayed, arrived, ...props }: SceneProps) {
   const [loaded, mark] = useState<Place>()
   const { stage, stop, failure } = props
   const { ready } = props
   const place = placeOf(stage)
-  const waiting = !fallback && place !== 'tunnel' && place !== loaded
+  const waiting = !broken && place !== 'tunnel' && place !== loaded
   const drawn = useCallback(
     (place: Place) => {
       mark(place)
+      arrived()
       ready(place)
     },
-    [ready],
+    [ready, arrived],
   )
   useEffect(() => {
+    if (broken) mark(undefined)
+  }, [broken])
+  // Slow connections keep loading behind the still images instead of giving up on 3D.
+  useEffect(() => {
     if (!waiting) return
-    const timer = setTimeout(failure, 12000)
+    const timer = setTimeout(delayed, 12000)
     return () => clearTimeout(timer)
-  }, [waiting, failure])
+  }, [waiting, delayed])
   return (
     <>
-      {!fallback && (
+      {!broken && (
         <Recovery onFailure={failure}>
           <Suspense fallback={null}>
             <Viewport {...props} ready={drawn} />
           </Suspense>
         </Recovery>
       )}
-      {(fallback || waiting) && <Still stage={stage} stop={stop} />}
-      {waiting && (
+      {(broken || waiting) && <Still stage={stage} stop={stop} />}
+      {waiting && !late && (
         <div role="status" className="loading">
           Opening {place === 'paris' ? 'Paris' : 'the studio'}…
         </div>

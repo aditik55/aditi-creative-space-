@@ -16,10 +16,46 @@ function supportsWebGL() {
     return false
   }
 }
+/** Decides between the live scenes and the still images, and comes back from the stills when it can. */
+function useRecovery() {
+  const [broken, setBroken] = useState(() => !supportsWebGL())
+  const [late, setLate] = useState(false)
+  const dropped = useRef(false),
+    tries = useRef(0),
+    seen = useRef(-Infinity)
+  const retry = useCallback(() => {
+    if (!dropped.current || tries.current >= 3) return
+    dropped.current = false
+    tries.current++
+    setLate(true)
+    setBroken(false)
+  }, [])
+  const failure = useCallback(() => setBroken(true), [])
+  // Phones take the graphics away from pages in the background. Start afresh when the visitor returns.
+  const lost = useCallback(() => {
+    dropped.current = true
+    setBroken(true)
+    // Some only report it once the page is back in front.
+    if (performance.now() - seen.current < 3000) setTimeout(retry, 600)
+  }, [retry])
+  useEffect(() => {
+    const back = () => {
+      if (document.visibilityState !== 'visible') return
+      seen.current = performance.now()
+      retry()
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }, [retry])
+  const delayed = useCallback(() => setLate(true), [])
+  const arrived = useCallback(() => setLate(false), [])
+  return { broken, late, failure, lost, delayed, arrived }
+}
 export default function App() {
   const profile = usePortfolio()
-  const [fallback, setFallback] = useState(() => !supportsWebGL())
-  const failure = useCallback(() => setFallback(true), [])
+  const { broken, late, failure, lost, delayed, arrived } = useRecovery()
+  // Still images stand in while 3D is broken, and also while it is slow to arrive.
+  const fallback = broken || late
   const { stage, trip, start, home, flash, enter, leave, ready, visited, initialStop } = useJourney(fallback)
   const { route, stop, go, moving } = useRoute({
     enabled: placeOf(stage) === 'paris',
@@ -86,8 +122,12 @@ export default function App() {
           reading={!moving && (open || stop === last)}
           visit={visit}
           leave={leave}
-          fallback={fallback}
+          broken={broken}
+          late={late}
           failure={failure}
+          lost={lost}
+          delayed={delayed}
+          arrived={arrived}
           ready={ready}
         />
         <Controls

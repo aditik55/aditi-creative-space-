@@ -78,7 +78,12 @@ export function useRoute({ enabled, locked, initialStop, stills, flash }: Option
     },
     [route],
   )
-  const seek = (to: number) => window.scrollTo({ top: (range() * to) / last, behavior: 'instant' })
+  /** The latest touch: where the page was, and whether that swipe has had its walk. */
+  const swipe = useRef({ active: false, spent: true, from: 0 }).current
+  const seek = (to: number) => {
+    swipe.spent = true
+    window.scrollTo({ top: (range() * to) / last, behavior: 'instant' })
+  }
   const go = useCallback(
     (wanted: number) => {
       const to = Math.max(0, Math.min(last, wanted))
@@ -139,12 +144,14 @@ export function useRoute({ enabled, locked, initialStop, stills, flash }: Option
     setMoving(false)
     place(first)
     route.cuts++
+    swipe.active = false
     seek(first)
     const wanted = () => (scrollY / range()) * last
 
     // Let a single wheel notch or short swipe reach the next stop.
     function settle() {
       if (travel.current || lock.current || touching) return
+      if (swipe.active) return go(Math.round(route.value))
       const aim = wanted(),
         base = Math.round(route.value),
         near = Math.round(aim)
@@ -154,12 +161,18 @@ export function useRoute({ enabled, locked, initialStop, stills, flash }: Option
     }
     function scrolled() {
       if (travel.current || lock.current) return
+      // A finger covers a street in a moment. One swipe is one walk, at her own pace.
+      const way = scrollY - swipe.from
+      if (swipe.active && !swipe.spent && Math.abs(way) > 24) {
+        swipe.spent = true
+        return go(Math.round(route.value) + Math.sign(way))
+      }
       clearTimeout(idle)
       idle = window.setTimeout(settle, 130)
     }
     // Scrolling scrubs the walk directly; settling hands over to a smooth stroll.
     function tick(_: number, delta: number) {
-      if (travel.current || lock.current || calm) return
+      if (travel.current || lock.current || calm || swipe.active) return
       const goal = wanted(),
         off = goal - route.value
       if (Math.abs(off) < 0.0008) return
@@ -171,6 +184,11 @@ export function useRoute({ enabled, locked, initialStop, stills, flash }: Option
     const hurry = () => travel.current?.run.timeScale(pace.hurry)
     const down = () => {
       touching = true
+      if (!calm) Object.assign(swipe, { active: true, spent: false, from: scrollY })
+      hurry()
+    }
+    const wheel = () => {
+      swipe.active = false
       hurry()
     }
     const up = () => {
@@ -200,7 +218,7 @@ export function useRoute({ enabled, locked, initialStop, stills, flash }: Option
     }
     gsap.ticker.add(tick)
     window.addEventListener('scroll', scrolled, { passive: true })
-    window.addEventListener('wheel', hurry, { passive: true })
+    window.addEventListener('wheel', wheel, { passive: true })
     window.addEventListener('touchstart', down, { passive: true })
     window.addEventListener('touchend', up, { passive: true })
     window.addEventListener('touchcancel', up, { passive: true })
@@ -212,7 +230,7 @@ export function useRoute({ enabled, locked, initialStop, stills, flash }: Option
       travel.current = null
       gsap.ticker.remove(tick)
       window.removeEventListener('scroll', scrolled)
-      window.removeEventListener('wheel', hurry)
+      window.removeEventListener('wheel', wheel)
       window.removeEventListener('touchstart', down)
       window.removeEventListener('touchend', up)
       window.removeEventListener('touchcancel', up)

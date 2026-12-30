@@ -19,6 +19,30 @@ async function open(path = '') {
   await page.locator('canvas').waitFor()
   return page
 }
+async function phone(path = '', prepare) {
+  const page = await browser.newPage({ viewport: { width: 412, height: 839 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true })
+  page.setDefaultTimeout(12000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  await prepare?.(page)
+  await page.goto(url + path)
+  if (!prepare) await page.locator('.loading').waitFor({ state: 'detached' })
+  return page
+}
+// Drags a finger up by some pixels (or down, if negative) and lets go.
+async function finger(page) {
+  const client = await page.context().newCDPSession(page)
+  const touch = (type, y) => client.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 206, y }] })
+  return async (far, ms) => {
+    const start = far > 0 ? 630 : 200,
+      n = Math.max(3, Math.round(ms / 16))
+    await touch('touchStart', start)
+    for (let i = 1; i <= n; i++) {
+      await touch('touchMove', start - (far * i) / n)
+      await page.waitForTimeout(12)
+    }
+    await touch('touchEnd')
+  }
+}
 const at = (page, i) =>
   page.waitForFunction((i) => document.querySelectorAll('nav button')[i]?.hasAttribute('aria-current'), i)
 // Average colour difference (0-255) between two frames of the same region.
@@ -140,6 +164,70 @@ const checks = {
     await page.locator('.cta', { hasText: 'Walk with me again' }).waitFor({ timeout: 20000 })
     assert.ok(Date.now() - from < 17000, 'The walk home started over')
     assert.equal(new URL(page.url()).hash, '')
+    await page.close()
+  },
+  // Phones: a flick is one walk, and 3D that is slow or taken away comes back.
+  async swipe() {
+    const page = await phone('#about')
+    await page.locator('.panel').waitFor()
+    await page.locator('.close').first().tap()
+    await page.waitForTimeout(400)
+    const flick = await finger(page)
+    const from = Date.now()
+    await flick(560, 200)
+    await page.waitForTimeout(600)
+    assert.equal(await page.locator('[role=status]').first().textContent(), 'Walking to Journey')
+    await page.locator('.prompt').waitFor()
+    assert.ok(Date.now() - from > 3500, 'The flick rushed Aditi along: ' + (Date.now() - from))
+    await page.waitForTimeout(600)
+    await at(page, 2)
+    assert.equal(await page.locator('.prompt').count(), 1, 'She walked on by herself')
+    await flick(-160, 130)
+    await page.waitForTimeout(300)
+    assert.equal(await page.locator('[role=status]').first().textContent(), 'Walking to About')
+    await page.locator('.prompt').waitFor()
+    await at(page, 1)
+    // A touch that hardly moves is not a walk. A tap on a name is.
+    await flick(12, 60)
+    await page.waitForTimeout(500)
+    await at(page, 1)
+    await page.locator('nav button').nth(2).tap()
+    await page.locator('.panel').waitFor()
+    await page.waitForTimeout(500)
+    await at(page, 2)
+    await page.close()
+  },
+  async slow() {
+    let release
+    const gate = new Promise((r) => (release = r))
+    const page = await phone('', (p) => p.route('**/models/aditi.glb', async (route) => (await gate, route.continue())))
+    await page.locator('.loading').waitFor({ state: 'detached', timeout: 15000 })
+    // Usable as stills in the meantime, and live again without losing the place.
+    assert.equal(await page.locator('.still').count(), 1)
+    await page.locator('.cta').tap()
+    await page.locator('nav button').nth(3).tap()
+    await page.locator('.panel').waitFor()
+    release()
+    await page.locator('.still').waitFor({ state: 'detached' })
+    await at(page, 3)
+    await page.locator('nav button').nth(4).tap()
+    await page.waitForTimeout(700)
+    assert.equal(await page.locator('[role=status]').first().textContent(), 'Walking to Content')
+    // Leaving for another app takes the graphics away. Coming back restores them.
+    await page.locator('.panel').waitFor()
+    const visible = (state) =>
+      page.evaluate((state) => {
+        Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }, state)
+    await visible('hidden')
+    await page.locator('canvas').evaluate((c) => c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
+    await page.locator('.still').waitFor()
+    await visible('visible')
+    await page.locator('.still').waitFor({ state: 'detached' })
+    await at(page, 4)
+    await page.waitForTimeout(600)
+    await page.screenshot({ path: 'checks/living-restored.jpg', quality: 88 })
     await page.close()
   },
   async links() {

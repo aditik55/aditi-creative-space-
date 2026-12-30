@@ -19,6 +19,8 @@ export interface ViewportProps {
   visit: (stop: number) => void
   leave: () => void
   failure: () => void
+  /** The device has taken the graphics context away. */
+  lost: () => void
   enter: () => void
   ready: (place: Place) => void
 }
@@ -48,7 +50,7 @@ export default function Viewport({
   stage,
   trip,
   route,
-  failure,
+  lost,
   enter,
   ready,
   stop,
@@ -86,7 +88,7 @@ export default function Viewport({
         dpr={dpr}
         gl={{ antialias: true, alpha: false }}
         onCreated={({ gl }) =>
-          gl.domElement.addEventListener('webglcontextlost', failure, { once: true })
+          gl.domElement.addEventListener('webglcontextlost', lost, { once: true })
         }
       >
         <color attach="background" args={['#ffdcad']} />

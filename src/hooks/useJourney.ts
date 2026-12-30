@@ -101,9 +101,12 @@ export function useJourney(fallback: boolean) {
   }
   // Losing the renderer mid-sequence should land somewhere useful, not freeze.
   useEffect(() => {
-    if (!fallback || stage === 'studio' || stage === 'paris') return
+    if (!fallback) return
+    // The flash was waiting for a scene that will not be drawn for now.
+    if (awaited.current) ready(awaited.current)
+    if (stage === 'studio' || stage === 'paris') return
     stop()
     setStage(stage === 'launch' || stage === 'flight' ? 'paris' : 'studio')
-  }, [fallback, stage, stop])
+  }, [fallback, stage, stop, ready])
   return { stage, trip, start, home, leave, flash, enter, ready, visited, initialStop }
 }
