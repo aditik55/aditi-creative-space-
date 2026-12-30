@@ -4,10 +4,20 @@ import { studio } from './studio'
 import { Aditi } from '../../components/Aditi'
 import * as T from 'three'
 import { surround } from '../../lib/pbr'
+import { windowLight } from '../../lib/march'
 import type { Trip } from '../Travel'
 let cached: T.Group
+let beams: ReturnType<typeof windowLight> | undefined
 const endPoint = new T.Vector3(-0.34, 0.907, 0.88)
-export function Workspace({ trip, launch, landing, enter }: { trip: Trip; launch: boolean; landing: boolean; enter: () => void }) {
+type WorkspaceProps = {
+  trip: Trip
+  launch: boolean
+  landing: boolean
+  /** False on phones and on devices that have needed to save work. */
+  rich: boolean
+  enter: () => void
+}
+export function Workspace({ trip, launch, landing, rich, enter }: WorkspaceProps) {
   const room = useMemo(() => (cached ??= studio()), [])
   const portal = useMemo(
     () =>
@@ -17,7 +27,7 @@ export function Workspace({ trip, launch, landing, enter }: { trip: Trip; launch
       >,
     [room],
   )
-  const { size, camera, gl } = useThree()
+  const { size, camera, gl, invalidate } = useThree()
   useMemo(() => surround(gl), [gl])
   const hover = useRef(false)
   const reduced = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)'), [])
@@ -31,6 +41,25 @@ export function Workspace({ trip, launch, landing, enter }: { trip: Trip; launch
       gl.domElement.style.cursor = ''
     }
   }, [launch, gl])
+  // The light arrives a moment after everything else, once its shader has compiled in the background.
+  const sunbeams = useMemo(() => (rich ? (beams ??= windowLight()) : undefined), [rich])
+  const lit = useRef(false)
+  useEffect(() => {
+    if (!sunbeams) return
+    let live = true
+    sunbeams.group.visible = lit.current = false
+    sunbeams.uniforms.strength.value = 0
+    Promise.all([gl.compileAsync(sunbeams.group, camera), gl.compileAsync(sunbeams.stage, camera)])
+      .catch(() => {})
+      .then(() => {
+        if (!live) return
+        sunbeams.group.visible = lit.current = true
+        invalidate()
+      })
+    return () => {
+      live = false
+    }
+  }, [sunbeams, gl, camera, invalidate])
   const tick = useRef(0)
   useEffect(() => {
     if (reduced.matches) return
@@ -41,7 +70,7 @@ export function Workspace({ trip, launch, landing, enter }: { trip: Trip; launch
       gl.shadowMap.needsUpdate = true
     }
   }, [gl, reduced])
-  useFrame(({ pointer }) => {
+  useFrame(({ pointer }, dt) => {
     if (++tick.current % 3 === 0) gl.shadowMap.needsUpdate = true
     const cam = camera as T.PerspectiveCamera
     const aspect = size.width / size.height,
@@ -49,6 +78,13 @@ export function Workspace({ trip, launch, landing, enter }: { trip: Trip; launch
     const z = trip.zoom
     const wave = landing ? z : launch ? Math.min(1, z * 9 + 0.15) : hover.current ? 0.05 : 0
     portal.material.color.setScalar(1 + wave * 7)
+    if (sunbeams && lit.current) {
+      const { strength, time, density } = sunbeams.uniforms,
+        goal = Math.max(0, 1 - z * 4)
+      strength.value = reduced.matches ? goal : T.MathUtils.damp(strength.value, goal, z ? 9 : 1.6, Math.min(dt, 0.05))
+      if (!reduced.matches) time.value += Math.min(dt, 0.05)
+      density.value = gl.getPixelRatio()
+    }
     const parallax = reduced.matches ? 0 : 1
     cam.aspect = aspect
     cam.position
@@ -67,6 +103,7 @@ export function Workspace({ trip, launch, landing, enter }: { trip: Trip; launch
       size.height,
     )
     cam.updateProjectionMatrix()
+    if (sunbeams?.group.visible && sunbeams.uniforms.strength.value > 0.01) sunbeams.draw(gl, cam)
   })
   return (
     <>
@@ -89,6 +126,7 @@ export function Workspace({ trip, launch, landing, enter }: { trip: Trip; launch
       {/* Always present: adding a light later recompiles every material mid-click. */}
       <pointLight position={[-0.47, 0.85, 0.87]} color="#ffd5a6" intensity={launch ? 2.7 : 0} distance={3} />
       <primitive object={room} />
+      {sunbeams && <primitive object={sunbeams.group} />}
       {!launch && !landing && (
         <mesh
           position={[-0.561, 0.831, 0.413]}

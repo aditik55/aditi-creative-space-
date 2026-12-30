@@ -5,6 +5,8 @@ import * as T from 'three'
 import { Aditi } from '../../components/Aditi'
 import { Walker } from '../../lib/gait'
 import { breeze, grown } from '../../lib/garden'
+import { portalPaint } from '../../lib/march'
+import { phone } from '../../lib/tier'
 import { surround } from '../../lib/pbr'
 import { Silhouette } from '../../lib/silhouette'
 import { shadow } from '../../lib/surface'
@@ -31,22 +33,6 @@ const blend = Object.fromEntries(
 const sun = { position: new T.Vector3(-22, 38, 40), target: new T.Vector3(0, 0, 16) }
 const site = { position: new T.Vector3(0, 0, -40), turn: 0.24, scale: 1.75 }
 
-const vortex = {
-  vertexShader: `varying vec2 at;void main(){at=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: `
-uniform float open,time;
-varying vec2 at;
-void main(){
-  float r=length(at)*2.,a=atan(at.y,at.x);
-  float s=.5+.5*sin(a*3.-log(r+.06)*6.-time*3.4);
-  float t=.5+.5*sin(a*7.+log(r+.06)*9.+time*2.2);
-  vec3 dawn=mix(vec3(.98,.64,.68),vec3(.47,.6,.86),smoothstep(-.5,.5,at.y));
-  vec3 c=mix(vec3(.3,.2,.48),vec3(.95,.5,.47),s)+vec3(1.,.8,.55)*pow(t,5.)*.35;
-  c=mix(c,vec3(1.,.92,.74),smoothstep(.62,.0,r));
-  float edge=open*1.6;
-  gl_FragColor=vec4(mix(dawn,c,smoothstep(edge,edge-.35,r)),1.);
-}`,
-}
 /** Lamplight around Aditi's front door. Unlit and always there, so nothing recompiles when it brightens. */
 const welcome = {
   vertexShader: `varying vec2 at;void main(){at=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -61,6 +47,8 @@ void main(){
   gl_FragColor=vec4(vec3(1.,.5,.22)*halo*glow,1.);
 }`,
 }
+/** The middle of the bright doorway inside her home. */
+const gate = new T.Vector3(before(places[last], -4.37)[0], 1.52, before(places[last], -4.37)[1])
 /** Hover codes for things that are not buildings. */
 const herself = 99,
   doorway = 98
@@ -108,10 +96,7 @@ export default function Paris({ route, stop, reading, evening, trip, rich, visit
   const past = useRef({ cuts: -1, warm: 0 }).current
   const contact = useMemo(() => (softShadow ??= shadow(new T.Group(), [0.1, 0.05, 0], 1.7, 1.15).parent!), [])
   const outline = useMemo(() => new Silhouette(sun.position.clone().sub(sun.target)), [])
-  const portal = useMemo(
-    () => new T.ShaderMaterial({ ...vortex, uniforms: { open: { value: 0 }, time: { value: 0 } } }),
-    [],
-  )
+  const portal = useMemo(() => portalPaint(!phone), [])
   const halo = useMemo(
     () =>
       new T.ShaderMaterial({
@@ -266,6 +251,9 @@ export default function Paris({ route, stop, reading, evening, trip, rich, visit
     }
     const warmth = ajar ? 0.36 : 0
     halo.uniforms.glow.value = still ? warmth : T.MathUtils.damp(halo.uniforms.glow.value, warmth, 6, dt)
+    // While the doorway is still closed, a device that struggles can go back to the flat swirl unseen.
+    if (!phase.portal) portal.uniforms.deep.value = rich ? 1 : 0
+    portal.uniforms.eye.value.copy(camera.position).sub(gate).applyAxisAngle(T.Object3D.DEFAULT_UP, -places[last].turn)
     portal.uniforms.open.value = phase.portal
     portal.uniforms.time.value = mood.time
   })
@@ -274,7 +262,6 @@ export default function Paris({ route, stop, reading, evening, trip, rich, visit
     if (event.pointerType === 'mouse') hover(target)
   }
   const home = places[last]
-  const [px, pz] = before(home, -4.37)
   const [hx, hz] = before(home, 0.3),
     [dx, dz] = before(home, 0.95)
   return (
@@ -307,7 +294,7 @@ export default function Paris({ route, stop, reading, evening, trip, rich, visit
         <primitive object={world} />
         <primitive object={scene} position={site.position} rotation={[0, site.turn, 0]} scale={site.scale} />
         <Labels hovered={active ? hovered : -1} stop={stop} shot={shot} />
-        <mesh position={[px, 1.52, pz]} rotation={[0, home.turn, 0]} material={portal}>
+        <mesh position={gate} rotation={[0, home.turn, 0]} material={portal}>
           <planeGeometry args={[2.1, 1.88]} />
         </mesh>
         <mesh position={[hx, 1.4, hz]} rotation={[0, home.turn, 0]} material={halo}>

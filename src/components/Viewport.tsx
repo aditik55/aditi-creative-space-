@@ -113,6 +113,7 @@ export default function Viewport({
               trip={trip}
               launch={stage === 'launch'}
               landing={stage === 'landing'}
+              rich={rich}
             />
           ) : (
             <Paris
