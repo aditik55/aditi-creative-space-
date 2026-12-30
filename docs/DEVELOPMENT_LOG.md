@@ -33,3 +33,70 @@ Resumed on design-improvements at b97f307. The checkpoint included audio and an 
 - Tuned short swipes and wheel snapping. Reduced motion renders on demand. The capture script detects repeated views after a camera change.
 - Tested production and development builds using local Chrome, including touch emulation, orientation changes and simulated graphics failures. Tested the published-content reader using intercepted Sanity responses. Verified Studio compilation and schema extraction locally. The Studio output folder initially stalled during cleanup, so a fresh build was produced under checks/studio-preview and copied to studio/dist.
 - Added Vercel build settings. No account sign-in, publishing or external photo upload. Sample content remains pending replacement. Physical device testing and live CMS access remain unverified. The Three.js engine is lazy-loaded and still exceeds Vite’s default chunk advisory threshold.
+
+## 10 · Living Paris, evening and links
+
+Resumed on main at 9ab678a. The existing suites passed before any change. Nothing was committed, published or uploaded.
+
+- **Paris:** added a shaded river, drifting clouds, a tour boat, gulls, pigeons, a floating balloon and a paved plaza. Added an evening mode with stars, lit windows, lamps and a sparkling tower. Evening is unavailable in still-image mode.
+- **Interaction:** shops, the balloon and Aditi respond to a click or tap. Aditi waves at each stop and follows the pointer with a slight head turn. Reduced motion keeps these still.
+- **Navigation and access:** each stop has its own link, and Back and Forward work. Stop changes and project titles are announced. Fixed the active navigation pill shifting on hover.
+- **Content:** experience is optional in the reader and Studio schema, with a neutral empty state.
+- **Fixed, frozen tunnel:** the wormhole had been a still image with the wrong proportions because its shader never received updates.
+- **Fixed, floating pose:** interrupting a walk could leave Aditi seated in mid-air.
+- **Fixed, headline style:** production builds lost the intended Fraunces style.
+- **Performance:** on Intel UHD graphics at 1440×900, single runs of the production builds measured the gallery at 28 frames per second before and 41 after, and the overview at 43 before and 53 after. The longest gallery stall fell from 271 ms to 95 ms. Part of the gain comes from adaptive resolution, which settled at 88% width. Measure with normal frame timing: removing Chrome's frame cap gave meaningless results.
+- **Tests:** added `test:living` for motion, evening and links, and `test:pose` for interrupted animation. The experience suite now also covers 3D at 320 pixels wide and overlapping top controls. The mocked CMS check covers missing experience. Regenerated all 12 stills.
+
+Still unverified: physical phones, Safari and Firefox, live Sanity access and deployment. All portfolio content remains sample material.
+
+## 11 · A walkable neighbourhood and the way home
+
+Continued on main over the uncommitted section 10 work. Nothing was committed, published or uploaded.
+
+- **Performance:** merged static geometry, switched scenery to Lambert shading and drew city shadows once. City shaders now compile in the background before the scene appears. The city is built in short steps.
+- **Tunnel:** replaced the flat effect with a winding tube that rotates round its axis, with orbiting particles, camera banking and changing speed. The journey home uses the same tunnel.
+- **City:** the riverside row became a small neighbourhood with a plaza, streets in several directions, gardens and nine distinct buildings. Aditi walks along the street network. `test:plan` checks routes, cameras, trees and lamps for collisions.
+- **Destinations:** signs, floating names, hover response and doors that open with the panel. Closing a panel keeps the visitor in place. Categories are now About, Journey, Skills, Content, Design work, Projects, Contact and Connect.
+- **Home:** the front door leads to a portal, a second flight and the desk. The loop can be repeated, and **Return home** ends it early.
+- **Content:** philosophy, tools, content links, education and a project category are optional in the reader and Studio schema. No sample entries were invented for them. Content shows an empty state.
+- **Fixed, permanent blur:** the adaptive resolution added in section 10 could settle at its lowest setting after about ten seconds on a computer that was running well.
+- **Fixed, lost place:** losing the graphics context mid-visit returned the visitor to the stop where they had entered. This arose while rebuilding the route code, and a test now covers it.
+- **Fixed, memory growth:** each visit to the city left 24 graphics buffers behind. The count now holds steady over five loops.
+
+Frame rates on Intel UHD graphics at 1440×900, from one run each:
+
+| Part | Before this milestone | After |
+| --- | --- | --- |
+| Desk | 40 | 55 |
+| City overview | 46 | 55 |
+| Walking | 36 | 56 |
+| About | 37 | 56 |
+
+The final run stayed at full resolution. The longest single stall around arrival fell from 412 ms to 262 ms. It falls around the scene change, which the flash covers. The first load still has one stall of about 400 ms behind the loading message.
+
+Checked on the production build with desktop Chrome: 3D at 320, 820 and 1440 pixels wide, stills at 320, 390 and 720, lost graphics context, failed model download, normal-motion walking, evening, closing panels, changing destination midway, the full loop home twice (the second ended early), links, history, sound, fullscreen, emulated phone swipes, mocked CMS content and Studio types.
+
+Still unverified: physical phones, Safari and Firefox, live Sanity access and deployment. All portfolio content remains sample material.
+
+## 12 · New character
+
+Replaced Aditi's model using ten reference renders supplied by the owner. No GLB was available, so the model was rebuilt in `scripts/aditi.mjs`.
+
+- **Look:** doll proportions, long centre-parted dark hair, a denim midi dress with pink stitching, a butterfly necklace, pearl earrings and bracelets, and pink platform sandals. Textures are painted in code. The app contains no reference image.
+- **Rig:** same joints and the same seven clip names. The dress is skinned, so it bends when Aditi sits and walks. The stride is shorter to suit the skirt. The desk pose and scale were refitted.
+- **Fixed, pause on starting the trip:** switching on the monitor glow recompiled every desk material. The light now stays in the scene, dimmed.
+- **Size:** the file grew from 1.35 MB to 2.34 MB, including textures.
+- **Performance:** single runs measured 51 frames per second at the desk (55 with the earlier model) and 55 in the city (55 to 56 before). The longest pause while the studio loads grew from about 0.4 to 0.7 seconds, behind the loading message.
+- Regenerated all 22 stills. All suites passed. After the glow light change, only the sound, call-to-action and home loop checks were repeated.
+
+### Second pass on the face and hair
+
+The owner found the first version unlike the references, so the head was sculpted again and compared with them side by side.
+
+- **Face:** the nose, cheeks, lips and chin are now modelled, not only painted. The head is rounder, the jaw is slimmer, and the skin and lips are warmer.
+- **Hair:** a rounded hairline, visible strands and fuller, longer sides. The desk chair moved back so the hair falls in front of it.
+- **Fixed, lips:** the smile animation squeezed the painted lips into the sculpted ones and left pale, ragged edges. The lips now move less and sit slightly further forward.
+- **Fixed, hair colour:** `fuse()` dropped the vertex colours of textured materials, which turned the hair black. It now keeps them.
+- **Cost:** the file is 2.96 MB, up from 2.34 MB. Runs taken back to back with the first version measured 47 to 48 frames per second at the desk (first version 49) and 53 to 55 in the city (54 to 55). The longest pause while the studio loads was 0.71 to 0.76 seconds (0.69).
+- **Checks:** regenerated all 22 stills. All suites passed on the final build, including the mocked CMS check. Memory stayed level over five round trips.

@@ -7,7 +7,7 @@ export function texture(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>v
   return map
 }
 export function art(p:T.Object3D,map:T.Texture,pos:V,w:number,h:number,lit=true){
-  const mat=lit?new T.MeshStandardMaterial({map}):new T.MeshBasicMaterial({map})
+  const mat=lit?new T.MeshLambertMaterial({map}):new T.MeshBasicMaterial({map})
   const o=mesh(p,new T.PlaneGeometry(w,h),mat,pos)
   o.castShadow=false;o.receiveShadow=lit;return o
 }
@@ -23,7 +23,7 @@ export function grain(color:string,wood=false){
       c.fillStyle=rng()>.5?'#ffffff17':'#6c32121a';c.fillRect(rng()*1024,rng()*512,wood?4:1,1)
     }
   })
-  return new T.MeshStandardMaterial({map,roughness:.86})
+  return new T.MeshLambertMaterial({map})
 }
 let shade:T.MeshBasicMaterial
 export function shadow(p:T.Object3D,pos:V,w:number,d:number,wall=false){

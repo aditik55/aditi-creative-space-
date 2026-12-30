@@ -1,17 +1,10 @@
 import * as T from 'three'
 import {box,group,cyl,oval,rod,type V} from '../../lib/model'
 import {art,texture,shadow} from '../../lib/surface'
+import {lantern,lateWindow,litWindow,shopGlass} from './mood'
 const slate='#40526b',cream='#fee4ba',iron='#243842'
 const fronts=['#27625b','#b74c37','#466689']
 const walls=['#e9ab77','#f4ce95','#db855e','#fbe0b7']
-function sign(p:T.Group,title:string,col:string){
-  const surface=texture(768,108,c=>{
-    c.fillStyle=col;c.fillRect(0,0,768,108);c.fillStyle='#fff2c9'
-    c.textAlign='center';c.font='bold 60px Georgia';c.fillText(title,384,75)
-    c.strokeStyle='#ffe3ab';c.lineWidth=4;c.strokeRect(5,5,758,98)
-  })
-  art(p,surface,[0,3.25,.211],6.35,.83)
-}
 export function facade(p:T.Group,pos:V,i:number,near=false){
   const g=group(p,pos)
   const w=6.96,h=near?[9,7.84,10][i]:6+i%4*1.19
@@ -36,7 +29,7 @@ export function facade(p:T.Group,pos:V,i:number,near=false){
     for(let j=0;j<5;j++){
       const x=(j-2)*1.36
       box(g,cream,[x,y,.03],[1.03,1.65,.16])
-      box(g,(j+k+i)%5?'#516678':'#feb153',[x,y,.124],[.838,1.47,.05])
+      box(g,(j+k+i)%5===0?litWindow:(j*3+k*2+i)%4===1?lateWindow:'#516678',[x,y,.124],[.838,1.47,.05])
       box(g,cream,[x,y,.16],[.057,1.5,.058])
       box(g,cream,[x,y+.33,.158],[.91,.067,.053])
       if(near){
@@ -50,16 +43,12 @@ export function facade(p:T.Group,pos:V,i:number,near=false){
   if(!near)return
   const col=fronts[i]
   box(g,col,[0,1.68,.082],[6.77,3.42,.193],.055)
-  sign(g,['CAFÉ   DES   FLEURS','ATELIER   LUMIÈRE','HÔTEL   ÉTOILE'][i],col)
   for(let j=-2;j<=2;j++){
     const x=j*1.29
     box(g,'#f6bc69',[x,1.39,.19],[1.21,2.66,.102],.031)
-    box(g,j===0?'#293443':'#3a525b',[x,1.39,.249],[1.09,2.56,.09])
+    if(j===0)continue // The door is hung by buildings.ts.
+    box(g,shopGlass,[x,1.39,.249],[1.09,2.56,.09])
     box(g,col,[x,2.09,.32],[1.1,.092,.1])
-    if(j===0){
-      cyl(g,'#efa858',[.41,1.08,.385],.063,.18)
-      continue
-    }
     if(i===1){
       art(g,texture(300,400,c=>{
         c.fillStyle=j>0?'#f9bc7e':'#fee4b3';c.fillRect(0,0,300,400)
@@ -103,7 +92,7 @@ export function lamp(p:T.Group,pos:V){
   cyl(g,iron,[0,1.5,0],.056,3,.083)
   cyl(g,iron,[0,.27,0],.116,.54,.19)
   for(const h of [.12,.54,2.77])cyl(g,iron,[0,h,0],.167,.085)
-  cyl(g,'#ffd47d',[0,3.16,0],.299,.65,.196,undefined,4)
+  cyl(g,lantern,[0,3.16,0],.299,.65,.196,undefined,4)
   for(let i=0;i<4;i++){
     const b=group(g,[0,0,0],[0,i*1.57,0])
     rod(b,iron,[0,2.834,.198],[0,3.5,.3],.025)

@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Scene } from './components/Scene'
 import { usePortfolio } from './cms/usePortfolio'
 import { useRoute } from './hooks/useRoute'
+import { findStop, last, places } from './scenes/paris/plan'
 import { Controls } from './components/Controls'
 import { Portfolio } from './components/Portfolio'
 import { RouteBar } from './components/RouteBar'
-import { useJourney } from './hooks/useJourney'
+import { linkedStop, placeOf, useJourney } from './hooks/useJourney'
 function supportsWebGL() {
   try {
     const gl = document.createElement('canvas').getContext('webgl2')
@@ -19,8 +20,51 @@ export default function App() {
   const profile = usePortfolio()
   const [fallback, setFallback] = useState(() => !supportsWebGL())
   const failure = useCallback(() => setFallback(true), [])
-  const { stage, trip, start, home, flash, work, initialStop } = useJourney(fallback)
-  const { route, stop, go, moving } = useRoute(stage === 'paris', initialStop)
+  const { stage, trip, start, home, flash, enter, leave, ready, visited, initialStop } = useJourney(fallback)
+  const { route, stop, go, moving } = useRoute({
+    enabled: placeOf(stage) === 'paris',
+    locked: stage === 'entering',
+    initialStop,
+    stills: fallback,
+    flash,
+  })
+  // Closing a panel means "let me look around", so scrolling on leaves it shut.
+  // Choosing somewhere by name or by building opens it again.
+  const [open, setOpen] = useState(true)
+  const visit = useCallback(
+    (to: number) => {
+      setOpen(true)
+      go(to)
+    },
+    [go],
+  )
+  // Keep the address in step with the walk, and let Back and Forward steer it.
+  useEffect(() => {
+    if (stage !== 'studio' && stage !== 'paris') return
+    const linked = linkedStop() >= 0
+    if (stage === 'studio') {
+      if (linked) history.pushState(null, '', location.pathname + location.search)
+      return
+    }
+    if (linkedStop() === stop) return
+    const hash = '#' + places[stop].slug
+    if (linked) history.replaceState(null, '', hash)
+    else history.pushState(null, '', hash)
+  }, [stage, stop])
+  const steer = useRef(() => {})
+  steer.current = () => {
+    const to = linkedStop()
+    if (to < 0) home()
+    else if (stage === 'paris') visit(to)
+    else enter(to)
+  }
+  useEffect(() => {
+    history.scrollRestoration = 'manual'
+    const travel = () => steer.current()
+    window.addEventListener('popstate', travel)
+    return () => window.removeEventListener('popstate', travel)
+  }, [])
+  const [evening, setEvening] = useState(false)
   const previous = useRef(stage)
   useEffect(() => {
     if (previous.current === stage) return
@@ -30,32 +74,51 @@ export default function App() {
   }, [stage])
   return (
     <>
-      {stage === 'paris' && <div style={{ height: '580dvh' }} />}
+      {placeOf(stage) === 'paris' && <div style={{ height: last * 85 + 100 + 'dvh' }} />}
       <main>
         <Scene
           enter={start}
           stage={stage}
           trip={trip}
-          moving={moving}
           stop={stop}
           route={route}
+          evening={evening}
+          reading={!moving && (open || stop === last)}
+          visit={visit}
           fallback={fallback}
           failure={failure}
+          ready={ready}
         />
-        <Controls stage={stage} />
+        <Controls
+          stage={stage}
+          evening={evening}
+          toggleEvening={fallback ? undefined : () => setEvening(!evening)}
+        />
         <div ref={flash} className="flash" />
         {(stage === 'studio' || stage === 'launch') && (
-          <div className={stage === 'launch' ? 'veil departing' : 'veil'} />
+          <div className={stage === 'launch' ? 'veil departing' : visited ? 'veil returning' : 'veil'} />
         )}
-        {(stage === 'launch' || stage === 'flight') && (
+        {stage !== 'studio' && stage !== 'paris' && stage !== 'landing' && (
           <button className="skip tool" onClick={home}>
             Return home
           </button>
         )}
         {stage === 'paris' && (
           <>
-            <RouteBar go={go} stop={stop} home={home} />
-            <Portfolio data={profile} stop={stop} go={go} />
+            <h1 className="sr-only">{profile.name}</h1>
+            <p role="status" className="sr-only">
+              {moving ? 'Walking to ' + places[stop].nav : places[stop].nav}
+            </p>
+            <RouteBar go={visit} stop={stop} home={home} />
+            <Portfolio
+              data={profile}
+              stop={stop}
+              open={open}
+              moving={moving}
+              go={visit}
+              setOpen={setOpen}
+              leave={leave}
+            />
           </>
         )}
         {stage === 'studio' && (
@@ -83,12 +146,12 @@ export default function App() {
               <p>{profile.introduction}</p>
               <div className="actions">
                 <button className="cta" onClick={start}>
-                  Want to know more?
+                  {visited ? 'Walk with me again' : 'Want to know more?'}
                   <svg viewBox="0 0 24 24">
                     <path d="M2 12H21M14 5L21 12L14 19" />
                   </svg>
                 </button>
-                <button className="work-link" onClick={work}>
+                <button className="work-link" onClick={() => enter(findStop('design'))}>
                   View my work
                   <svg viewBox="0 0 24 24">
                     <path d="M5 19L19 5M6 5H19V18" />

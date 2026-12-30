@@ -35,14 +35,11 @@ if(process.argv.includes('fast')){
   await page.waitForTimeout(1150)
   await snap('city')
   if(process.argv.includes('route')){
-    for(const i of [1,2,3,4,1]){
+    for(const i of [1,5,6,9,1]){
       await page.locator('nav button').nth(i).click()
       await snap('stop'+i)
-      if(i===2){
-        await page.getByRole('button',{name:'Next project'}).click()
-        await page.getByText('Orbit',{exact:true}).waitFor({timeout:2000})
-        await page.getByRole('button',{name:'Previous project'}).click()
-      }
+      if(i===5)await page.getByRole('heading',{name:'Flora Flower House'}).waitFor({timeout:2000})
+      if(i===6)await page.getByRole('heading',{name:'Orbit'}).waitFor({timeout:2000})
       if(await page.locator('nav button').nth(i).getAttribute('aria-current')!=='step')throw Error('Navigation '+i)
     }
   }
@@ -52,15 +49,15 @@ if(process.argv.includes('cta')){
   await snap('more')
   await page.waitForTimeout(1700)
   await snap('flight')
-  await page.waitForTimeout(2400)
+  await page.locator('.arrival').waitFor({timeout:12000})
   await snap('arrival')
   await page.mouse.wheel(0,innerStep())
-  await page.waitForTimeout(1400)
+  await page.waitForTimeout(3200)
   await snap('walkend')
   if(await page.locator('nav button').nth(1).getAttribute('aria-current')!=='step')throw Error('Wheel')
   await page.keyboard.press('ArrowLeft')
-  await page.waitForTimeout(1900)
+  await page.waitForTimeout(3600)
   if(await page.locator('nav button').nth(0).getAttribute('aria-current')!=='step')throw Error('Reverse')
-  function innerStep(){return page.viewportSize().height*1.2}
+  function innerStep(){return page.viewportSize().height*.8}
 }
 }finally{await browser.close()}

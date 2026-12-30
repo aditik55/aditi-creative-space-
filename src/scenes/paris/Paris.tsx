@@ -1,62 +1,271 @@
 import { useGLTF } from '@react-three/drei'
-import { useMemo, useRef } from 'react'
-import { useThree, useFrame } from '@react-three/fiber'
+import { use, useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as T from 'three'
 import { Aditi } from '../../components/Aditi'
-import { texture } from '../../lib/surface'
-import { city } from './city'
-
-import { frame } from './path'
+import { shadow } from '../../lib/surface'
+import { Atmosphere, type Mood } from './Atmosphere'
+import { prepare } from './city'
+import { Labels } from './Labels'
+import { glow } from './mood'
+import { arrival, frame, newShot, step } from './path'
+import { before, last, places } from './plan'
 import type { Route } from '../../hooks/useRoute'
-const sky = texture(4, 512, (c) => {
-  const g = c.createLinearGradient(0, 0, 0, 512)
-  g.addColorStop(0, '#72bce6')
-  g.addColorStop(0.4, '#ffdfb9')
-  g.addColorStop(1, '#ffcc96')
-  c.fillStyle = g
-  c.fillRect(0, 0, 4, 512)
-})
-let cached: T.Group
-export function prepare() {
-  return (cached ??= city())
+import type { Trip } from '../Travel'
+
+export { prepare }
+const tones = {
+  air: ['#ffead2', '#a97c93'],
+  above: ['#fff5e0', '#b9b2dc'],
+  below: ['#ffd1b2', '#a97a72'],
+  sun: ['#ffe8c9', '#ffc7ad'],
 }
-export default function Paris({ route, moving }: { route: Route; moving: boolean }) {
+const blend = Object.fromEntries(
+  Object.entries(tones).map(([key, pair]) => [key, pair.map((c) => new T.Color(c))]),
+) as Record<keyof typeof tones, T.Color[]>
+/** Where the tower stands: straight down the avenue, across the river. */
+const site = { position: new T.Vector3(0, 0, -40), turn: 0.24, scale: 1.75 }
+
+const vortex = {
+  vertexShader: `varying vec2 at;void main(){at=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: `
+uniform float open,time;
+varying vec2 at;
+void main(){
+  float r=length(at)*2.,a=atan(at.y,at.x);
+  float s=.5+.5*sin(a*3.-log(r+.06)*6.-time*3.4);
+  float t=.5+.5*sin(a*7.+log(r+.06)*9.+time*2.2);
+  vec3 dawn=mix(vec3(.98,.64,.68),vec3(.47,.6,.86),smoothstep(-.5,.5,at.y));
+  vec3 c=mix(vec3(.3,.2,.48),vec3(.95,.5,.47),s)+vec3(1.,.8,.55)*pow(t,5.)*.35;
+  c=mix(c,vec3(1.,.92,.74),smoothstep(.62,.0,r));
+  float edge=open*1.6;
+  gl_FragColor=vec4(mix(dawn,c,smoothstep(edge,edge-.35,r)),1.);
+}`,
+}
+let softShadow: T.Object3D | undefined
+type ParisProps = {
+  route: Route
+  stop: number
+  reading: boolean
+  evening: boolean
+  trip: Trip
+  visit: (stop: number) => void
+  ready: (place: 'paris') => void
+}
+export default function Paris({ route, stop, reading, evening, trip, visit, ready }: ParisProps) {
   const actor = useRef<T.Group>(null)
-  const world = useMemo(prepare, [])
+  const lights = {
+    fog: useRef<T.Fog>(null),
+    sky: useRef<T.HemisphereLight>(null),
+    sun: useRef<T.DirectionalLight>(null),
+    fill: useRef<T.DirectionalLight>(null),
+    lamp: useRef<T.PointLight>(null),
+  }
+  const { world, doors } = use(prepare())
   const { scene } = useGLTF('/models/eiffel.glb')
   const reduced = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)'), [])
   const camera = useThree((s) => s.camera) as T.PerspectiveCamera
-  useFrame(({ size }, dt) => {
+  const gl = useThree((s) => s.gl)
+  const scene3 = useThree((s) => s.scene)
+  const invalidate = useThree((s) => s.invalidate)
+  const mood = useRef<Mood>({ evening: evening ? 1 : 0, time: 4 }).current
+  const shot = useMemo(newShot, [])
+  const [hovered, hover] = useState(-1)
+  const [greeting, greet] = useState(0)
+  const [gait, setGait] = useState<'stand' | 'walk'>('stand')
+  const pace = useRef(1)
+  const past = useRef({ x: 0, z: 0, speed: 0, cuts: -1, warm: 0 }).current
+  const contact = useMemo(() => (softShadow ??= shadow(new T.Group(), [0.1, 0.05, 0], 1.7, 1.15).parent!), [])
+  const portal = useMemo(
+    () => new T.ShaderMaterial({ ...vortex, uniforms: { open: { value: 0 }, time: { value: 0 } } }),
+    [],
+  )
+  useEffect(() => () => portal.dispose(), [portal])
+  // Compile off the main thread while the city is hidden. Drawing it straight
+  // away froze the page for more than half a second.
+  const [compiled, setCompiled] = useState(false)
+  useEffect(() => {
+    let live = true
+    gl.compileAsync(scene3, camera)
+      .catch(() => {})
+      .then(() => live && setCompiled(true))
+    return () => {
+      live = false
+    }
+  }, [gl, scene3, camera])
+  useEffect(() => {
+    if (compiled) ready('paris')
+  }, [compiled, ready])
+  useEffect(() => invalidate(), [compiled, evening, reading, stop, invalidate])
+  // The sun never moves and neither do the buildings: draw their shadows once.
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false
+    gl.shadowMap.needsUpdate = true
+    return () => {
+      gl.shadowMap.autoUpdate = true
+      gl.shadowMap.needsUpdate = true
+    }
+  }, [gl])
+  const iron = useMemo(() => {
+    const found = new Map<T.Material, T.MeshLambertMaterial>()
+    scene.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return
+      if (o.material instanceof T.MeshStandardMaterial) {
+        const old = o.material
+        if (!found.has(old)) found.set(old, new T.MeshLambertMaterial({ color: old.color, emissive: '#ff7a1f', emissiveIntensity: 0 }))
+        o.material = found.get(old)!
+      } else if (o.material instanceof T.MeshLambertMaterial) found.set(o.material, o.material)
+    })
+    return [...found.values()]
+  }, [scene])
+  const active = hovered > 0 && (hovered !== stop || !reading)
+  useEffect(() => {
+    gl.domElement.style.cursor = active || hovered === 99 ? 'pointer' : ''
+    return () => {
+      gl.domElement.style.cursor = ''
+    }
+  }, [active, hovered, gl])
+
+  useFrame(({ size }, delta) => {
     if (!actor.current) return
-    frame(camera, route.progress, size.width / size.height, actor.current.position)
-    const angle = moving ? route.direction * 1.4 : route.progress > 3.5 ? 0.58 : 0
-    actor.current.rotation.y = reduced.matches
-      ? angle
-      : T.MathUtils.damp(actor.current.rotation.y, angle, 11, dt)
+    const still = reduced.matches,
+      dt = Math.min(delta, 0.05)
+    // A few extra passes catch textures that arrive after the first frame.
+    if (compiled && past.warm < 3 && ++past.warm) gl.shadowMap.needsUpdate = true
+    if (!still) mood.time += dt
+    const goal = evening ? 1 : 0
+    mood.evening = still ? goal : T.MathUtils.damp(mood.evening, goal, 2.4, dt)
+    const e = mood.evening
+    glow(e)
+    lights.fog.current!.color.lerpColors(blend.air[0], blend.air[1], e)
+    lights.sky.current!.color.lerpColors(blend.above[0], blend.above[1], e)
+    lights.sky.current!.groundColor.lerpColors(blend.below[0], blend.below[1], e)
+    lights.sky.current!.intensity = 1.95 - e * 0.6
+    lights.sun.current!.color.lerpColors(blend.sun[0], blend.sun[1], e)
+    lights.sun.current!.intensity = 2.3 - e * 1.55
+    lights.fill.current!.intensity = 0.85 - e * 0.55
+    iron.forEach((m, i) => (m.emissiveIntensity = e * (0.2 + i * 0.17)))
+
+    if (past.cuts !== route.cuts) {
+      past.cuts = route.cuts
+      shot.fresh = true
+    }
+    const enter = trip.enter
+    const here = step(route, enter)
+    const jump = shot.fresh
+    frame(camera, route, shot, { aspect: size.width / size.height, reading, enter, dt, still })
+    shot.labels(camera, size.width, size.height)
+    const moved = jump ? 0 : Math.hypot(here.x - past.x, here.z - past.z) / Math.max(delta, 0.001)
+    past.x = here.x
+    past.z = here.z
+    past.speed = T.MathUtils.damp(past.speed, moved, 14, dt)
+    // Steps match ground speed, so her feet do not skate.
+    pace.current = T.MathUtils.clamp(past.speed / 3.1, 0.75, 2.3)
+    const next = past.speed > 0.35 ? 'walk' : past.speed < 0.18 ? 'stand' : gait
+    if (next !== gait) setGait(next)
+    actor.current.position.set(here.x, 1.016, here.z)
+    const nearest = route.leg.length - route.s < route.s ? route.leg.to : (route.leg.from ?? route.leg.to)
+    const facing = nearest ? places[nearest].turn : 0
+    const angle = gait === 'walk' && !still ? here.heading + (route.direction < 0 && !enter ? Math.PI : 0) : facing
+    const off = T.MathUtils.euclideanModulo(angle - actor.current.rotation.y + Math.PI, Math.PI * 2) - Math.PI
+    actor.current.rotation.y += jump || still ? off : off * (1 - Math.exp(-dt * 9))
+    actor.current.visible = enter < 0.7
+
+    const phase = arrival(enter)
+    const [lx, lz] = enter > 0.1 ? before(places[last], -2.6, 1.1) : [here.x + 1.1, here.z + 2.1]
+    lights.lamp.current!.position.set(lx, enter > 0.1 ? 2.5 : 3.3, lz)
+    lights.lamp.current!.intensity = Math.max(e * 15, phase.door * 7)
+    for (const { stop: at, hinge } of doors) {
+      const open =
+        at === last && enter
+          ? phase.door
+          : at === stop && at !== last && shot.settled > 0.5 && reading
+            ? 0.72
+            : hovered === at || (at === stop && shot.settled > 0.5)
+              ? 0.2
+              : 0
+      const swing = -open * 1.95
+      hinge.rotation.y = still ? swing : T.MathUtils.damp(hinge.rotation.y, swing, enter ? 9 : 4.5, dt)
+    }
+    portal.uniforms.open.value = phase.portal
+    portal.uniforms.time.value = mood.time
   })
+  function point(event: ThreeEvent<PointerEvent>, target: number) {
+    event.stopPropagation()
+    if (event.pointerType === 'mouse') hover(target)
+  }
+  const home = places[last]
+  const [px, pz] = before(home, -4.37)
   return (
     <>
-      <primitive attach="background" object={sky} />
-      <fog attach="fog" args={['#ffead2', 24, 77]} />
-      <hemisphereLight args={['#fff5e0', '#ffd1b2', 1.83]} />
+      <fog ref={lights.fog} attach="fog" args={['#ffead2', 46, 150]} />
+      <hemisphereLight ref={lights.sky} args={['#fff5e0', '#ffd1b2', 1.95]} />
       <directionalLight
-        position={[-10, 16, 9]}
+        ref={lights.sun}
+        position={[-22, 38, 40]}
+        target-position={[0, 0, 16]}
         intensity={2.3}
         color="#ffe8c9"
         castShadow
-        shadow-mapSize={[1792, 1792]}
-        shadow-camera-left={-23}
-        shadow-camera-right={23}
-        shadow-camera-top={16}
-        shadow-camera-bottom={-16}
-        shadow-bias={-0.0003}
-        shadow-normalBias={0.026}
+        shadow-mapSize={size4k(gl)}
+        shadow-camera-left={-50}
+        shadow-camera-right={50}
+        shadow-camera-top={34}
+        shadow-camera-bottom={-34}
+        shadow-camera-near={1}
+        shadow-camera-far={120}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.05}
       />
-      <primitive object={world} />
-      <primitive object={scene} position={[0, 0, -28]} rotation={[0, 0.24, 0]} />
-      <group ref={actor} scale={0.64}>
-        <Aditi pose={moving ? 'walk' : 'stand'} />
+      {/* A soft bounce, so façades that face away from the sun stay warm. */}
+      <directionalLight ref={lights.fill} position={[14, 13, -30]} color="#ffe2c8" intensity={0.85} />
+      <pointLight ref={lights.lamp} color="#ffb562" intensity={0} distance={11} />
+      <group visible={compiled}>
+        <Atmosphere mood={mood} tower={scene} site={site} />
+        <primitive object={world} />
+        <primitive object={scene} position={site.position} rotation={[0, site.turn, 0]} scale={site.scale} />
+        <Labels hovered={active ? hovered : -1} stop={stop} shot={shot} />
+        <mesh position={[px, 1.52, pz]} rotation={[0, home.turn, 0]} material={portal}>
+          <planeGeometry args={[2.1, 1.88]} />
+        </mesh>
+        {places.slice(1).map((p, i) => (
+          <mesh
+            key={p.slug}
+            position={[...before(p, -p.size[1] / 2 + 0.4), 0].map((v, k, a) => [a[0], p.size[2] / 2, a[1]][k]) as T.Vector3Tuple}
+            rotation={[0, p.turn, 0]}
+            onClick={(e) => {
+              e.stopPropagation()
+              visit(i + 1)
+            }}
+            onPointerOver={(e) => point(e, i + 1)}
+            onPointerOut={() => hover(-1)}
+          >
+            <boxGeometry args={[p.size[0], p.size[2], p.size[1] + 0.8]} />
+            <meshBasicMaterial colorWrite={false} depthWrite={false} />
+          </mesh>
+        ))}
+        <group ref={actor}>
+          <group scale={0.64}>
+            <Aditi pose={gait} greeting={greeting} pace={pace} />
+          </group>
+          <primitive object={contact} position={[0, -1.016, 0]} />
+          {/* A plain box answers the pointer; testing every triangle was slow. */}
+          <mesh
+            position={[0, 0.13, 0]}
+            onClick={(e) => {
+              e.stopPropagation()
+              greet((n) => n + 1)
+            }}
+            onPointerOver={(e) => point(e, 99)}
+            onPointerOut={() => hover(-1)}
+          >
+            <boxGeometry args={[0.9, 2.35, 0.7]} />
+            <meshBasicMaterial colorWrite={false} depthWrite={false} />
+          </mesh>
+        </group>
       </group>
     </>
   )
 }
+const size4k = (gl: T.WebGLRenderer): [number, number] =>
+  innerWidth < 680 || gl.capabilities.maxTextureSize < 4096 ? [2048, 2048] : [4096, 4096]

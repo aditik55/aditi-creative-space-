@@ -4,6 +4,9 @@
   "scripts": {
     "test": "node scripts/check.mjs",
     "test:experience": "node scripts/experience.mjs",
+    "test:plan": "node --experimental-strip-types --no-warnings scripts/plan-check.mjs",
+    "test:pose": "node --experimental-strip-types scripts/pose-check.mjs",
+    "test:living": "node scripts/living.mjs",
     "stills": "node scripts/stills.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

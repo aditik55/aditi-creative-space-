@@ -6,7 +6,7 @@ import * as T from 'three'
 import type { Trip } from '../Travel'
 let cached: T.Group
 const endPoint = new T.Vector3(-0.34, 0.907, 0.88)
-export function Workspace({ trip, launch, enter }: { trip: Trip; launch: boolean; enter: () => void }) {
+export function Workspace({ trip, launch, landing, enter }: { trip: Trip; launch: boolean; landing: boolean; enter: () => void }) {
   const room = useMemo(() => (cached ??= studio()), [])
   const portal = useMemo(
     () =>
@@ -29,14 +29,26 @@ export function Workspace({ trip, launch, enter }: { trip: Trip; launch: boolean
       gl.domElement.style.cursor = ''
     }
   }, [launch, gl])
+  const tick = useRef(0)
+  useEffect(() => {
+    if (reduced.matches) return
+    gl.shadowMap.autoUpdate = false
+    gl.shadowMap.needsUpdate = true
+    return () => {
+      gl.shadowMap.autoUpdate = true
+      gl.shadowMap.needsUpdate = true
+    }
+  }, [gl, reduced])
   useFrame(({ pointer }) => {
+    if (++tick.current % 3 === 0) gl.shadowMap.needsUpdate = true
     const cam = camera as T.PerspectiveCamera
     const aspect = size.width / size.height,
       small = aspect < 0.92
     const z = trip.zoom
-    const wave = launch ? Math.min(1, z * 9 + 0.15) : hover.current ? 0.05 : 0
+    const wave = landing ? z : launch ? Math.min(1, z * 9 + 0.15) : hover.current ? 0.05 : 0
     portal.material.color.setScalar(1 + wave * 7)
     const parallax = reduced.matches ? 0 : 1
+    cam.aspect = aspect
     cam.position
       .set(0.14 + parallax * pointer.x * 0.11, 1.99 + parallax * pointer.y * 0.077, 5.8)
       .lerp(endPoint, z)
@@ -72,11 +84,10 @@ export function Workspace({ trip, launch, enter }: { trip: Trip; launch: boolean
         shadow-radius={5}
       />
       <directionalLight position={[-2, 3, -3]} color="#ffd3a1" intensity={2.4} />
-      {launch && (
-        <pointLight position={[-0.47, 0.85, 0.87]} color="#ffd5a6" intensity={2.7} distance={3} />
-      )}
+      {/* Always present: adding a light later recompiles every material mid-click. */}
+      <pointLight position={[-0.47, 0.85, 0.87]} color="#ffd5a6" intensity={launch ? 2.7 : 0} distance={3} />
       <primitive object={room} />
-      {!launch && (
+      {!launch && !landing && (
         <mesh
           position={[-0.561, 0.831, 0.413]}
           rotation={[-0.08, 0.37, 0]}
@@ -88,7 +99,8 @@ export function Workspace({ trip, launch, enter }: { trip: Trip; launch: boolean
           <meshBasicMaterial colorWrite={false} depthWrite={false} />
         </mesh>
       )}
-      <group position={[0.95, 0, -0.213]}>
+      {/* Larger here than in the city, and low enough to sit behind the desk. */}
+      <group position={[0.93, -1.13, -0.3]} scale={1.43}>
         <Aditi pose={launch ? 'monitor' : 'sit'} />
       </group>
     </>

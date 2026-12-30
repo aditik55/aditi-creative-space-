@@ -2,13 +2,15 @@
 
 | Asset | Source and format | Rights and status |
 | --- | --- | --- |
-| Aditi | scripts/aditi.mjs and motion.mjs → public/models/aditi.glb | Original custom model and seven rigid-joint animation clips. In use. A stylized interpretation of the supplied references. |
+| Aditi | scripts/aditi.mjs, paint.mjs and motion.mjs → public/models/aditi.glb | Original geometry and painted textures, a skinned dress and seven animation clips. In use. Modelled by eye from the owner’s reference renders, which are not included. The earlier model remains in Git at 9ab678a. |
 | Four photographs | User, original JPEGs in the parent directory | Private visual references only. Not distributed or uploaded. |
 | Eiffel Tower | scripts/tower.mjs → public/models/eiffel.glb | Original lattice model. In use. No third-party model files. |
 | Room, illustrations, props and city | src/scenes and src/lib, procedural Three.js and canvas textures | Original. In use. |
-| Portal | src/scenes/Travel.tsx, GLSL and particles | Original. In use. |
+| Sky, river, evening lights, boat, balloon, birds | src/scenes/paris/Atmosphere.tsx, GLSL and procedural Three.js | Original. In use. |
+| Portal | src/scenes/Travel.tsx, tube geometry, GLSL and particles | Original. In use. |
 | Flora, Orbit and favicon | public/images and public/flower.svg, SVG | Original samples. Replace project art and links in Studio. |
-| Responsive stills | scripts/stills.mjs → twelve WebPs under public/images | Local captures of the original scenes. Shown while loading and in fallback mode. |
+| Responsive stills | scripts/stills.mjs → studio WebPs under public/images and twenty under public/images/city | Local captures of the original scenes. Shown while loading and in fallback mode. |
+| Earlier city stills | public/images: river, cafe, atelier, hotel and quay, two sizes each | Captures of the previous riverside. Kept, no longer used by the app. |
 | Studio, portal and Paris audio | src/lib/score.ts, Web Audio synthesis | Original notes, filtered noise and sound effects. Opt-in with volume control. |
 | DM Sans, Caveat, Fraunces | Fontsource packages, local WOFF2 | SIL Open Font License. See the bundled font licenses. |
 

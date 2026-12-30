@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {batch,box,cyl,group,oval,ring,rod,tube} from '../../lib/model'
+import {box,cyl,fuse,group,oval,ring,rod,tube} from '../../lib/model'
 import {grain,shadow,texture} from '../../lib/surface'
 import {book,coffee,colors,computer,plant,poster,windowView} from './props'
 export function studio(){
@@ -14,10 +14,10 @@ export function studio(){
   for(const x of [-1.75,2.49])for(const z of [-.08,1.26])cyl(scene,wood,[x,-.8,z],.104,1.48,.077)
   box(scene,wood,[.06,-.09,.67],[5.58,.18,1.89],.057)
   box(scene,'#8d4d34',[.06,-.21,.66],[5.37,.16,1.69],.03)
-  box(scene,'#a94838',[1,.04,-.61],[1.32,1.54,.37],.18)
-  box(scene,'#e08255',[1,.063,-.49],[1.25,1.47,.31],.15)
-  box(scene,'#a94838',[1,-.5,-.17],[1.24,.29,1.1],.145)
-  cyl(scene,'#6a4841',[1,-1,-.38],.088,.95)
+  box(scene,'#a94838',[1,.0,-1.21],[1.42,1.5,.37],.18)
+  box(scene,'#e08255',[1,.02,-1.09],[1.35,1.43,.31],.15)
+  box(scene,'#a94838',[1,-.98,-.5],[1.34,.24,1.3],.145)
+  cyl(scene,'#6a4841',[1,-1.25,-.6],.088,.5)
   computer(scene)
   coffee(scene,[1.83,.003,.962])
   for(let i=0;i<3;i++)book(scene,[2.21,.054+i*.112,.126],colors[2-i],false,.2-i*.14)
@@ -61,7 +61,7 @@ export function studio(){
     glow.position.set(x,y-.118,z+.06);scene.add(glow)
     oval(scene,light,[x,y-.118,z],[.045,.057,.045])
   }
-  return batch(scene)
+  return fuse(scene,new T.MeshLambertMaterial({vertexColors:true}))
 }
 function cylinderPencils(scene:T.Group){
   const g=group(scene,[-.204,0,1.36])

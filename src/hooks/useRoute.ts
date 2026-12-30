@@ -1,115 +1,191 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-gsap.registerPlugin(ScrollTrigger)
-export const stops = ['Paris', 'About me', 'My work', 'Experience', 'Contact']
-export type Route = { progress: number; direction: number; moving: boolean }
-export function useRoute(enabled: boolean, initialStop: number) {
-  const route = useRef<Route>({ progress: 0, direction: 1, moving: false }).current
-  const [stop, setStop] = useState(0)
+import { last, legBetween, legFrom, places, type Leg } from '../scenes/paris/plan'
+
+export const stops = places.map((p) => p.nav)
+/** Where Aditi is: a stretch of street, and how far along it. */
+export type Route = { leg: Leg; s: number; value: number; direction: number; cuts: number }
+const resting = (stop: number): Route => ({
+  leg: stop ? legBetween(stop - 1, stop) : legBetween(0, 1),
+  s: stop ? legBetween(stop - 1, stop).length : 0,
+  value: stop,
+  direction: 1,
+  cuts: 0,
+})
+const range = () => Math.max(1, document.documentElement.scrollHeight - innerHeight)
+
+interface Options {
+  enabled: boolean
+  /** The walk through the front door ignores scrolling. */
+  locked: boolean
+  initialStop: number
+  /** Still images have nowhere to walk, so stops change at once. */
+  stills: boolean
+  flash: RefObject<HTMLDivElement | null>
+}
+export function useRoute({ enabled, locked, initialStop, stills, flash }: Options) {
+  const route = useRef<Route>(resting(initialStop)).current
+  const [stop, setStop] = useState(initialStop)
   const [moving, setMoving] = useState(false)
-  function go(to: number) {
-    const y = ((document.documentElement.scrollHeight - innerHeight) * Math.max(0, Math.min(4, to))) / 4
-    window.scrollTo({
-      top: y,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    })
-  }
+  const travel = useRef<{ to: number; run: gsap.core.Timeline } | null>(null)
+  const lock = useRef(locked)
+  lock.current = locked
+  const here = useRef(stop)
+  here.current = stop
+  const visit = useRef<number | null>(null)
+
+  const place = useCallback(
+    (value: number) => {
+      const i = Math.min(last - 1, Math.floor(value))
+      route.direction = value < route.value ? -1 : 1
+      route.value = value
+      route.leg = legBetween(i, i + 1)
+      route.s = (value - i) * route.leg.length
+    },
+    [route],
+  )
+  const seek = (to: number) => window.scrollTo({ top: (range() * to) / last, behavior: 'instant' })
+  const go = useCallback(
+    (wanted: number) => {
+      const to = Math.max(0, Math.min(last, wanted))
+      if (lock.current || travel.current?.to === to) return
+      const resting = !travel.current && Math.abs(route.value - to) < 0.002
+      if (resting) return seek(to)
+      travel.current?.run.kill()
+      setStop(to)
+      const arrive = () => {
+        travel.current = null
+        if (flash.current) flash.current.style.opacity = '0'
+        route.cuts++
+        place(to)
+        seek(to)
+        setMoving(false)
+      }
+      if (stills || matchMedia('(prefers-reduced-motion: reduce)').matches) return arrive()
+      setMoving(true)
+      const from = Math.round(route.value)
+      const atRest = !travel.current && Math.abs(route.value - from) < 0.002
+      const leg = atRest ? legBetween(from, to) : legFrom(route.leg, route.s, to)
+      Object.assign(route, { leg, s: 0, direction: 1 })
+      const run = gsap.timeline({ onComplete: arrive })
+      if (leg.length < 34) run.to(route, { s: leg.length, duration: Math.min(3.1, 1.05 + leg.length / 13), ease: 'sine.inOut' })
+      else {
+        // Far apart: set off, let the light bridge the gap, and stroll up.
+        const veil = { light: 0 },
+          show = () => {
+            if (flash.current) flash.current.style.opacity = String(veil.light)
+          }
+        run
+          .to(route, { s: 6, duration: 0.85, ease: 'sine.in' })
+          .to(veil, { light: 1, duration: 0.3, ease: 'power1.in', onUpdate: show }, '-=0.3')
+          .call(() => {
+            route.s = leg.length - 7
+            route.cuts++
+          })
+          .to(veil, { light: 0, duration: 0.45, ease: 'power1.out', onUpdate: show }, '+=0.05')
+          .to(route, { s: leg.length, duration: 1.25, ease: 'sine.out' }, '<')
+      }
+      travel.current = { to, run }
+    },
+    [route, place, stills, flash],
+  )
+
   useLayoutEffect(() => {
-    if (!enabled) return
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-    let timer: number
-    const target = { value: 0 }
-    const height = () => document.documentElement.scrollHeight - innerHeight
-    const seek = (stop: number) => window.scrollTo({ top: (height() * stop) / 4, behavior: 'instant' })
-    route.progress = initialStop
-    setStop(initialStop)
-    seek(initialStop)
-    const tween = gsap.to(target, {
-      value: 4,
-      ease: 'none',
-      scrollTrigger: {
-        start: 0,
-        end: () => 'max',
-        scrub: reduced ? true : 0.42,
-        snap: {
-          snapTo: (fraction: number, self?: ScrollTrigger) => {
-            // Let a single wheel notch or short swipe reach the next stop.
-            // Treat rounding near a destination as settled so buttons never overshoot.
-            const progress = fraction * (stops.length - 1)
-            const near = Math.round(progress)
-            if (Math.abs(progress - near) < 0.065) return near / (stops.length - 1)
-            return (
-              (self?.direction === -1 ? Math.floor(progress) : Math.ceil(progress)) / (stops.length - 1)
-            )
-          },
-          delay: 0.18,
-          duration: reduced ? 0.001 : { min: 0.18, max: 0.54 },
-          inertia: false,
-          directional: false,
-        },
-      },
-      onUpdate() {
-        const next = reduced ? Math.round(target.value) : target.value
-        const d = next - route.progress
-        if (Math.abs(d) < 0.00001) return
-        route.progress = next
-        route.direction = Math.sign(d)
-        if (reduced) {
-          setStop(next)
-          return
-        }
-        route.moving = true
-        setMoving(true)
-        setStop(Math.round(target.value))
-        clearTimeout(timer)
-        timer = window.setTimeout(() => {
-          route.moving = false
-          setMoving(false)
-        }, 140)
-      },
-    })
+    if (!enabled) {
+      visit.current = null
+      return
+    }
+    // Losing the renderer restarts this effect mid-visit: stay where we are.
+    const first = visit.current === initialStop ? here.current : initialStop
+    visit.current = initialStop
+    const calm = stills || matchMedia('(prefers-reduced-motion: reduce)').matches
+    let idle = 0,
+      touching = false
+    setStop(first)
+    setMoving(false)
+    place(first)
+    route.cuts++
+    seek(first)
+    const wanted = () => (scrollY / range()) * last
+
+    // Let a single wheel notch or short swipe reach the next stop.
+    function settle() {
+      if (travel.current || lock.current || touching) return
+      const aim = wanted(),
+        base = Math.round(route.value),
+        near = Math.round(aim)
+      if (Math.abs(aim - near) < 0.065) return go(near)
+      const forward = aim > (Math.abs(route.value - base) < 0.002 ? base : route.value - route.direction * 0.001)
+      go(forward ? Math.ceil(aim) : Math.floor(aim))
+    }
+    function scrolled() {
+      if (travel.current || lock.current) return
+      clearTimeout(idle)
+      idle = window.setTimeout(settle, 130)
+    }
+    // Scrolling scrubs the walk directly; settling hands over to a smooth stroll.
+    function tick(_: number, delta: number) {
+      if (travel.current || lock.current || calm) return
+      const goal = wanted(),
+        off = goal - route.value
+      if (Math.abs(off) < 0.0008) return
+      place(route.value + off * (1 - Math.exp(-delta * 0.012)))
+      const near = Math.round(route.value)
+      setStop(near)
+      setMoving(Math.abs(route.value - near) > 0.05)
+    }
+    const hurry = () => travel.current?.run.timeScale(1.7)
+    const down = () => {
+      touching = true
+      hurry()
+    }
+    const up = () => {
+      touching = false
+      scrolled()
+    }
     function keyboard(e: KeyboardEvent) {
       if (e.altKey || e.metaKey || e.ctrlKey || document.querySelector('dialog[open]')) return
-      if (e.target instanceof HTMLElement && e.target.closest('input,select,textarea,[contenteditable]'))
-        return
-      const current = Math.round(route.progress)
+      if (e.target instanceof HTMLElement && e.target.closest('input,select,textarea,[contenteditable]')) return
+      const current = travel.current?.to ?? Math.round(route.value)
       const n = (
         {
           ArrowRight: current + 1,
           ArrowLeft: current - 1,
           Home: 0,
-          End: 4,
+          End: last,
           PageUp: current - 1,
           PageDown: current + 1,
         } as Record<string, number>
       )[e.key]
-      if (n !== undefined) {
-        e.preventDefault()
-        go(n)
-      }
+      if (n === undefined) return
+      e.preventDefault()
+      go(n)
     }
-    function resize() {
-      const current = Math.round(route.progress)
-      ScrollTrigger.refresh()
-      seek(current)
+    const resize = () => {
+      if (!travel.current) seek(Math.round(route.value))
     }
+    gsap.ticker.add(tick)
+    window.addEventListener('scroll', scrolled, { passive: true })
+    window.addEventListener('wheel', hurry, { passive: true })
+    window.addEventListener('touchstart', down, { passive: true })
+    window.addEventListener('touchend', up, { passive: true })
+    window.addEventListener('touchcancel', up, { passive: true })
     window.addEventListener('resize', resize)
     window.addEventListener('keydown', keyboard)
-    ScrollTrigger.refresh()
-    tween.progress(initialStop / 4)
     return () => {
-      clearTimeout(timer)
-      tween.scrollTrigger?.kill()
-      tween.kill()
+      clearTimeout(idle)
+      travel.current?.run.kill()
+      travel.current = null
+      gsap.ticker.remove(tick)
+      window.removeEventListener('scroll', scrolled)
+      window.removeEventListener('wheel', hurry)
+      window.removeEventListener('touchstart', down)
+      window.removeEventListener('touchend', up)
+      window.removeEventListener('touchcancel', up)
       window.removeEventListener('resize', resize)
       window.removeEventListener('keydown', keyboard)
-      route.progress = 0
-      route.moving = false
-      setStop(0)
-      setMoving(false)
       window.scrollTo(0, 0)
     }
-  }, [enabled, route, initialStop])
+  }, [enabled, route, initialStop, stills, go, place])
   return { route, stop, go, moving }
 }

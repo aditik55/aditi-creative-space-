@@ -3,9 +3,9 @@ import {profile,type Profile} from '../data/profile'
 const project=import.meta.env.VITE_SANITY_PROJECT_ID
 const dataset=import.meta.env.VITE_SANITY_DATASET||'production'
 const query=`*[_id=="portfolio" && _type=="portfolio"][0]{
-  name,welcome,introduction,about,sample,skills,achievements,contact,email,
-  projects[]{title,description,link,"image":image.asset->url},
-  experience[]{dates,role,summary},socials[]{label,link}
+  name,welcome,introduction,about,philosophy,sample,skills,tools,achievements,contact,email,
+  projects[]{title,description,link,category,"image":image.asset->url},
+  experience[]{dates,role,summary},education[]{title,place,dates,summary},content[]{title,kind,description,link},socials[]{label,link}
 }`
 const https=(v:string)=>typeof v==='string'&&v.startsWith('https://')
 const filled=(v:unknown)=>typeof v==='string'&&!!v.trim()
@@ -13,10 +13,13 @@ const filled=(v:unknown)=>typeof v==='string'&&!!v.trim()
 export function parseProfile(p:Profile):Profile{
   if(!p||![p.name,p.welcome,p.introduction,p.about,p.contact,p.email].every(filled)
     ||!Array.isArray(p.projects)||!p.projects.length||!p.projects.every(x=>filled(x.title)&&filled(x.description)&&https(x.link)&&https(x.image))
-    ||!Array.isArray(p.experience)||!p.experience.length||!p.experience.every(x=>[x.role,x.summary,x.dates].every(filled))
+    ||!(p.experience||[]).every(x=>[x.role,x.summary,x.dates].every(filled))
   ) throw new Error('Incomplete portfolio')
-  return {...p,sample:p.sample!==false,skills:(p.skills||[]).filter(filled),
-    achievements:(p.achievements||[]).filter(filled),socials:(p.socials||[]).filter(x=>filled(x.label)&&https(x.link)),
+  return {...p,sample:p.sample!==false,experience:p.experience||[],skills:(p.skills||[]).filter(filled),
+    achievements:(p.achievements||[]).filter(filled),tools:(p.tools||[]).filter(filled),
+    philosophy:filled(p.philosophy)?p.philosophy:undefined,
+    education:(p.education||[]).filter(x=>[x.title,x.place,x.dates].every(filled)),
+    content:(p.content||[]).filter(x=>filled(x.title)&&https(x.link)),socials:(p.socials||[]).filter(x=>filled(x.label)&&https(x.link)),
     projects:p.projects.map(x=>({...x,image:x.image+'?w=900&fit=max&auto=format'}))}
 }
 export function usePortfolio(){

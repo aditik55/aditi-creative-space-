@@ -1,7 +1,9 @@
 import { chromium } from 'playwright-core'
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
 try {
+  // Pass `phone` or `desktop` to capture one orientation, so both can run side by side.
   for (const phone of [false, true]) {
+    if (process.argv[2] && (process.argv[2] === 'phone') !== phone) continue
     const page = await browser.newPage({
       viewport: phone ? { width: 640, height: 1280 } : { width: 1536, height: 960 },
       reducedMotion: 'reduce',
@@ -41,7 +43,7 @@ try {
     await save('studio')
     await page.locator('.cta').click()
     await page.waitForSelector('nav')
-    const stops = ['river', 'cafe', 'atelier', 'hotel', 'quay']
+    const stops = ['paris', 'about', 'journey', 'skills', 'content', 'design', 'projects', 'contact', 'connect', 'home']
     for (const [i, name] of stops.entries()) {
       const button = page.locator('nav button').nth(i)
       if (i) await button.click()
@@ -49,7 +51,7 @@ try {
         .locator('nav button[aria-current]')
         .filter({ hasText: await button.innerText() })
         .waitFor()
-      await save(name)
+      await save('city/' + name)
     }
     await page.close()
   }

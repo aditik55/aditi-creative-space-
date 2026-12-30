@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
+import { Sharpness } from './Sharpness'
 import { Workspace } from '../scenes/landing/Workspace'
-import { Travel, type Trip } from '../scenes/Travel'
-import type { Stage } from '../hooks/useJourney'
+import { Travel, homeward, outbound, wormhole, type Trip } from '../scenes/Travel'
+import { placeOf, type Place, type Stage } from '../hooks/useJourney'
 import type { Route } from '../hooks/useRoute'
 
 const loadParis = () => import('../scenes/paris/Paris')
@@ -12,11 +13,13 @@ export interface ViewportProps {
   stage: Stage
   trip: Trip
   route: Route
-  moving: boolean
   stop: number
+  evening: boolean
+  reading: boolean
+  visit: (stop: number) => void
   failure: () => void
   enter: () => void
-  ready: (stage: Stage) => void
+  ready: (place: Place) => void
 }
 // Resolve each cached GLB in the DOM renderer before the R3F root tries
 // to consume it. Fetch/parse errors then reach the page recovery boundary.
@@ -24,24 +27,42 @@ function Model({ path }: { path: string }) {
   useGLTF(path)
   return null
 }
-function Loaded({ ready, stage, stop }: Pick<ViewportProps, 'ready' | 'stage' | 'stop'>) {
+function Loaded({ ready, stage, stop }: { ready?: ViewportProps['ready'] } & Pick<ViewportProps, 'stage' | 'stop'>) {
   const invalidate = useThree((s) => s.invalidate)
   useEffect(() => invalidate(), [invalidate, stop])
-  useEffect(() => ready(stage), [ready, stage])
+  const place = placeOf(stage)
+  useEffect(() => ready?.(place), [ready, place])
+  return null
+}
+// Compile the tunnel while the visitor is still reading the introduction.
+function Prepare() {
+  const { gl, camera } = useThree()
+  useEffect(() => {
+    const timer = setTimeout(() => void gl.compileAsync(wormhole().group, camera).catch(() => {}), 1400)
+    return () => clearTimeout(timer)
+  }, [gl, camera])
   return null
 }
 export default function Viewport({
   stage,
   trip,
   route,
-  moving,
   failure,
   enter,
   ready,
   stop,
+  evening,
+  reading,
+  visit,
 }: ViewportProps) {
+  const place = placeOf(stage)
+  // Start crisp, then trade pixels for smoothness only on devices that need it.
+  const [sharpness, setSharpness] = useState(1)
+  const best = Math.min(devicePixelRatio, innerWidth < 680 ? 1.35 : 1.5)
+  const dpr = Math.max(0.75, best * (0.65 + 0.35 * sharpness))
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   useEffect(() => {
-    if (stage === 'paris') return
+    if (place === 'paris') return
     const timer = setTimeout(
       () => {
         void loadParis()
@@ -52,15 +73,15 @@ export default function Viewport({
       stage === 'studio' ? 900 : 0,
     )
     return () => clearTimeout(timer)
-  }, [stage])
+  }, [stage, place])
   return (
     <>
       <Model path="/models/aditi.glb" />
-      {stage === 'paris' && <Model path="/models/eiffel.glb" />}
+      {place === 'paris' && <Model path="/models/eiffel.glb" />}
       <Canvas
-        frameloop={matchMedia('(prefers-reduced-motion: reduce)').matches ? 'demand' : 'always'}
+        frameloop={reduced ? 'demand' : 'always'}
         shadows="percentage"
-        dpr={[1, innerWidth < 680 ? 1.35 : 1.5]}
+        dpr={dpr}
         gl={{ antialias: true, alpha: false }}
         onCreated={({ gl }) =>
           gl.domElement.addEventListener('webglcontextlost', failure, { once: true })
@@ -68,15 +89,25 @@ export default function Viewport({
       >
         <color attach="background" args={['#ffdcad']} />
 
+        {!reduced && (
+          <Sharpness place={place} level={sharpness} change={setSharpness} />
+        )}
+        {!reduced && place === 'studio' && <Prepare />}
         <Suspense fallback={null}>
-          {stage === 'flight' ? (
-            <Travel trip={trip} />
-          ) : stage !== 'paris' ? (
-            <Workspace enter={enter} trip={trip} launch={stage === 'launch'} />
+          {place === 'tunnel' ? (
+            <Travel key={stage} trip={trip} exit={stage === 'homeward' ? homeward : outbound} />
+          ) : place === 'studio' ? (
+            <Workspace
+              enter={enter}
+              trip={trip}
+              launch={stage === 'launch'}
+              landing={stage === 'landing'}
+            />
           ) : (
-            <Paris route={route} moving={moving} />
+            <Paris route={route} trip={trip} stop={stop} evening={evening} reading={reading} visit={visit} ready={ready} />
           )}
-          <Loaded stop={stop} ready={ready} stage={stage} />
+          {/* Paris reports for itself, once its shaders have compiled. */}
+          <Loaded stop={stop} ready={place === 'paris' ? undefined : ready} stage={stage} />
         </Suspense>
       </Canvas>
     </>
