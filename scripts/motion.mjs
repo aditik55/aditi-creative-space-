@@ -11,7 +11,7 @@ export function motion(){
   }
   const still=[0,0,0],hips=[0,.14,0]
   clip('SeatedIdle',4,{
-    'Torso.position':[still,[0,.021,0],still],'Pelvis.position':[hips,[0,.161,0],hips],Pelvis:[still],AnkleL:[still],AnkleR:[still],
+    'Torso.position':[still,[0,.021,0],still],'Pelvis.position':[hips],Pelvis:[still],AnkleL:[still],AnkleR:[still],
     UpperL:[[-.98,0,-.2],[-.95,0,-.21],[-.98,0,-.2]],
     ForeL:[[-.58,0,.34],[-.61,0,.34],[-.58,0,.34]],HandL:[[.08,0,0]],
     HipL:[[-1.55,0,0]],HipR:[[-1.55,0,0]],KneeL:[[1.55,0,0]],KneeR:[[1.55,0,0]]

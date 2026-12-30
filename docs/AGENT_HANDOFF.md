@@ -1,6 +1,6 @@
 # Aditi’s Creative Space — development handoff
 
-**Snapshot taken 27 December 2026.** Continue the existing immersive portfolio for Aditi Kale. The local experience is implemented as a complete loop: desk, wormhole, a small walkable city with nine buildings, Aditi’s home, a return portal and the desk again. This work is uncommitted on `main`; see sections 10 and 11 of the development log. The main outstanding work is real portfolio content, physical-device testing, live Sanity configuration and publication. The WebGL fallback is implemented and has regression tests.
+**Snapshot taken 27 December 2026, updated 30 December 2026.** Continue the existing immersive portfolio for Aditi Kale. The local experience is implemented as a complete loop: desk, wormhole, a small walkable city with nine buildings, Aditi’s home, a return portal and the desk again. The new walk, the clickable front door and the sculpted nose are committed on `feature/gait-door-nose`, one commit per phase, and are neither merged nor pushed; see section 13 of the development log. The main outstanding work is real portfolio content, physical-device testing, live Sanity configuration and publication. The WebGL fallback is implemented and has regression tests.
 
 ## Start here
 
@@ -14,7 +14,7 @@
 1. **Workspace.** Aditi sits at a wooden desk, smiles, blinks and waves. The room includes a glowing monitor, keyboard, mouse, books, plants, mug, stationery, art, shelves, window light and string lights. The introduction includes two entry points. The monitor in the 3D scene and **Want to know more?** start the tour. **View my work** opens the gallery directly.
 2. **Transition.** A GSAP timeline turns Aditi toward the screen, increases its glow, pushes the camera forward and flies through a real tube that winds, turns round its axis and carries orbiting particles. Speed builds and then eases off. Visitors can return home during the sequence. Reduced motion skips the flight.
 3. **Paris.** A small neighbourhood surrounds a plaza, with streets, gardens, the Seine, bridges and the Eiffel Tower. Scrolling and swiping walk Aditi along the streets, and the camera follows. Buildings carry signs and floating names, react to the pointer and open their door while their panel is being read. Closing a panel leaves the visitor where they are. The navigation bar, left/right arrows, Page Up/Down and Home/End provide shortcuts. **Studio** returns to the workspace. The river, clouds, boat, balloon and birds move. The moon button switches to evening. Visitors can select a building to visit it, the balloon to lift it, or Aditi for a wave.
-4. **Home.** At the last stop, **Step inside** opens the front door. Aditi walks in, a portal wakes on the wall, the camera flies through a shorter tunnel and the desk returns. The loop can be repeated. Reduced motion and still-image mode go straight to the desk.
+4. **Home.** At the last stop, **Step inside** or a click on the front door itself opens it. The door glows and opens a little under the pointer. Aditi walks in, a portal wakes on the wall, the camera flies through a shorter tunnel and the desk returns. The loop can be repeated. Reduced motion and still-image mode go straight to the desk.
 
 Every stop has a link: `#` followed by its slug below. The earlier `#work` and `#experience` links still work. Browser Back and Forward follow the journey.
 
@@ -43,8 +43,8 @@ The public app uses React 19, TypeScript 7, Vite 8, Three.js 0.187, React Three 
 | Navigation | `src/hooks/useJourney.ts` owns studio → launch → flight → paris → entering → homeward → landing, and holds each flash until the next scene is drawn. `src/hooks/useRoute.ts` turns scrolling, swipes, keys and direct choices into walks between stops 0–9. |
 | Rendering | `src/components/Scene.tsx` handles loading, recovery and stills. `Viewport.tsx` in the same folder loads the canvas, models and Paris module. `Sharpness.tsx` adapts resolution to frame rate. |
 | Desk and tunnel | `src/scenes/landing/Workspace.tsx` handles camera, lighting and monitor interaction. `studio.ts` and `props.ts` build the room. `src/scenes/Travel.tsx` contains the tunnel geometry, shader and particles. |
-| Paris | `src/scenes/paris/Paris.tsx` renders the city and actor. `plan.ts` is the map: places, streets, lamps, trees and routes. `views.ts` holds the camera position for each stop. `city.ts`, `architecture.ts` and `buildings.ts` generate the setting. `path.ts` moves the camera and Aditi. `Labels.tsx` draws the floating names. `Atmosphere.tsx` holds everything that moves, plus the sky, river and light shaders. `mood.ts` holds materials that glow in the evening. |
-| Character | `src/components/Aditi.tsx` selects poses, greetings and head tracking. `src/lib/cast.ts` blends the GLB clips. `Placeholder.tsx` is an earlier scale dummy. The live experience uses the custom GLB. |
+| Paris | `src/scenes/paris/Paris.tsx` renders the city and actor. `plan.ts` is the map: places, streets, lamps, trees and routes. `views.ts` holds the camera position for each stop. `city.ts`, `architecture.ts` and `buildings.ts` generate the setting. `path.ts` moves the camera and Aditi, and knows how high the ground is under her feet (`ground`). `Labels.tsx` draws the floating names. `Atmosphere.tsx` holds everything that moves, plus the sky, river and light shaders. `mood.ts` holds materials that glow in the evening. |
+| Character | `src/components/Aditi.tsx` selects poses, greetings and head tracking. `src/lib/cast.ts` blends the GLB clips. `src/lib/gait.ts` adds the walk on top of them: steps, planted feet, hips, shoulders and arms. `Placeholder.tsx` is an earlier scale dummy. The live experience uses the custom GLB. |
 | Content and controls | `src/components/Portfolio.tsx`, `RouteBar.tsx`, `Controls.tsx`, `src/styles.css` and `src/lib/score.ts`. |
 | Shared assets | `src/lib/model.ts` and `surface.ts` provide geometry, material, texture, shadow and batching helpers. `public/` contains GLBs, scene stills, SVG artwork, favicon and font licenses. |
 | CMS | `src/data/profile.ts` defines sample content and the profile shape. `src/cms/usePortfolio.ts` fetches and validates published data. `studio/sanity.config.ts` defines the editor and singleton. |
@@ -76,10 +76,11 @@ npm.cmd test -- sizes mobile fast route
 npm.cmd run test:experience
 npm.cmd run test:living
 npm.cmd run test:pose
+npm.cmd run test:gait
 npm.cmd run test:plan
 ```
 
-To save time, `test:experience` accepts `fallback`, `loss`, `webgl` or `failed-model`, and `test:living` accepts `tunnel`, `city`, `home` or `links`. Run at most two browsers at once. More can exhaust memory or trip the 12-second scene timeout.
+To save time, `test:experience` accepts `fallback`, `loss`, `webgl` or `failed-model`, and `test:living` accepts `tunnel`, `city`, `home`, `door` or `links`. `test:gait` needs no browser: it walks every route at 30, 60 and 120 frames per second and fails if a planted foot slides, sinks or a joint jumps. Add `-- --all` for the figures of each walk. `node scripts/face.mjs` captures close-ups of her face for review. Run at most two browsers at once. More can exhaust memory or trip the 12-second scene timeout.
 
 For production verification, run `npm.cmd run build` and then `npm.cmd run preview`. Set `$env:URL='http://127.0.0.1:4173'` in the test terminal if the preview uses that port. Check Vite’s actual address. The tests expect Chrome. Inspect the screenshots in `checks/` alongside test results.
 
@@ -89,12 +90,15 @@ For Studio, run `npm.cmd --prefix studio ci` on a fresh checkout, then `npm.cmd 
 
 - **Shader uniforms:** React Three Fiber copies an object passed as a `uniforms` prop, so later changes never reach the shader. Create the `ShaderMaterial` in code and attach it with `<primitive>`, as `Travel.tsx` and `Atmosphere.tsx` do.
 - **Bind pose:** the exported character's default pose is seated. Change poses through `Cast` so blend weights always add up to one.
-- **Shadows and shading:** city shadows are drawn once, because neither the sun nor the buildings move. Aditi has a soft contact shadow. Scenery uses Lambert materials: per-pixel cost is the limit on integrated graphics. `fuse()` merges static parts.
+- **Shadows and shading:** city shadows are drawn once, in three passes on arrival, because neither the sun nor the buildings move. Aditi is in them, so a late pass would leave her shadow behind. Aditi has a soft contact shadow. Scenery uses Lambert materials: per-pixel cost is the limit on integrated graphics. `fuse()` merges static parts.
 - **Resolution:** `Sharpness.tsx` replaces Drei’s `PerformanceMonitor` with `flipflops`, which counted good readings towards its fallback and permanently blurred healthy machines.
 - **City layout:** edit `plan.ts` or `views.ts`, then run `test:plan`. It checks every route, camera, tree and lamp for collisions.
 - **Shared models:** geometry created in code and attached with `<primitive>` is never freed automatically. Build it once at module level.
 - **CSS:** avoid the `font` shorthand alongside `font-variation-settings`. The production minifier reorders them and resets the headline style.
 - Aditi is an original doll-like model, built in code from the owner’s reference renders. No reference image is included in the app. The shared `public/models/aditi.glb` uses rigid joints, a skinned dress and seven clips named `SeatedIdle`, `LookAtVisitor`, `Wave`, `SmileBlink`, `Monitor`, `StandingIdle` and `Walk`. Preserve clip names, scale and orientation or update the animation controller accordingly.
+- **Joints of the walk:** `Pelvis` carries both hips, `AnkleL` and `AnkleR` carry the feet, and `HemL` and `HemR` inside the knees carry the lower dress. The hem joints rest while Aditi sits or stands and are only turned by `gait.ts`. If you change a leg length in `scripts/aditi.mjs`, update `body` in `gait.ts`.
+- **Walking speed:** all constants are in `pace` at the top of `src/hooks/useRoute.ts`: 2.3 metres per second, steps of 0.9 m, 0.7 s to reach full speed, and the longest walk shown in full (13 m). Longer ways are bridged by light after 2.5 m and resume 3.5 m before the stop. `hurry` is the boost for impatient scrolling. Angles and foot timing are in `angles` and `STANCE` in `gait.ts`.
+- **The `Walk` clip** only holds the carriage of the body. `Walker` in `gait.ts` turns distance covered into steps, so her feet cannot skate if the speed changes. It undoes its pose before the mixer runs (`restore`) and applies it afterwards (`solve`).
 - Regenerate the character with `node --experimental-strip-types scripts/aditi.mjs`. It needs local Chrome, because `scripts/paint.mjs` paints the face, denim and hair textures on a canvas. Motion and export helpers live in `scripts/motion.mjs` and `scripts/export.mjs`. Clone the model with `SkeletonUtils.clone`, or the dress stays behind. The eyes and lips are painted patches just above the sculpted face. If you change the `Smile.scale` track, keep its z value at 1 or more, or the lips sink into the face. The desk scales Aditi separately in `Workspace.tsx`. Regenerate `public/models/eiffel.glb` with `node --experimental-strip-types scripts/tower.mjs`.
 - The fallback uses 22 local WebPs: the desk and ten city stops in two orientations, the latter under `public/images/city`. The ten earlier city stills remain in `public/images` but are no longer used. It keeps the same accessible content and navigation when WebGL is unavailable, a model fails, the context is lost or scene loading times out after 12 seconds. Reduced motion retains 3D where possible and renders on demand.
 - After changing cameras, models, lighting or scenery, build and start the production preview. In another terminal run `npm.cmd run stills`, review all 22 captures, then rebuild. This prevents the fallback from showing stale views.
@@ -106,6 +110,6 @@ For Studio, run `npm.cmd --prefix studio ci` on a fresh checkout, then `npm.cmd 
 3. Profile loading, memory and frame rate on real phones and laptops. The Three.js bundle is lazy-loaded but still triggers Vite’s large-chunk advisory. Inspect touch scrolling, orientation changes, audio and browser compatibility on physical devices.
 4. Connect Sanity and verify the full publish-to-site workflow when authorized. Test a Vercel preview, confirm content rights and contact links, then arrange public launch with the owner.
 
-Section 11 of the development log lists the checks that were run on the current build, and what remains untested.
+Sections 11 and 13 of the development log list the checks that were run on the current build, and what remains untested.
 
 Further references include [PROJECT_SPEC.md](PROJECT_SPEC.md), [ASSET_MANIFEST.md](ASSET_MANIFEST.md) and [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md).

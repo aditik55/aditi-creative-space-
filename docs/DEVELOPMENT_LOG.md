@@ -100,3 +100,27 @@ The owner found the first version unlike the references, so the head was sculpte
 - **Fixed, hair colour:** `fuse()` dropped the vertex colours of textured materials, which turned the hair black. It now keeps them.
 - **Cost:** the file is 2.96 MB, up from 2.34 MB. Runs taken back to back with the first version measured 47 to 48 frames per second at the desk (first version 49) and 53 to 55 in the city (54 to 55). The longest pause while the studio loads was 0.71 to 0.76 seconds (0.69).
 - **Checks:** regenerated all 22 stills. All suites passed on the final build, including the mocked CMS check. Memory stayed level over five round trips.
+
+## 13 · Walk, front door and nose
+
+30 December 2026, on the branch `feature/gait-door-nose`.
+
+- **Front door:** a click or tap on the door does the same as **Step inside**. The door glows and opens a little under the pointer. Only the door answers, not the wall beside it.
+- **Nose:** sculpted into the head with a bridge, a rounded tip, wings and nostrils. Eyes and lips stayed in place. `scripts/face.mjs` captures close-ups.
+- **Fixed, frozen clips:** a division by zero in `scripts/motion.mjs` had written invalid times into every track with a single value. This froze the seated, standing and walking clips. Aditi had slid along in one fixed stride. Now she also breathes gently at the desk and while standing, as the clips had always intended.
+- **Walk:** `src/lib/gait.ts` turns the distance covered into steps. Each foot lands on its heel, stays where it landed, rolls over the toes and swings clear of the ground, steps and doorstep included. Hips and shoulders turn against each other, and the arms follow the opposite leg. She takes shorter steps to set off, to stop and in sharp bends, then steps round to face the visitor.
+- **Rig:** new joints `Pelvis`, `AnkleL`, `AnkleR`, `HemL` and `HemR`. The seven clip names and all earlier joints are unchanged. The model grew from 2.96 MB to 3.22 MB.
+- **Speed:** a steady 2.3 metres per second. Before, a 9 m walk averaged about 5 and peaked near 8. Trips between neighbouring stops now take 3.5 to 7 seconds until the panel opens. Ways longer than 13 m are bridged by light.
+- **Fixed, stray shadow:** with reduced motion, the last shadow pass could happen at a later stop and leave Aditi’s shadow there. Two of the earlier phone stills showed it.
+- **Checks:** `test:gait` walks all routes at 30, 60 and 120 frames per second. The worst planted foot moved 1.7 mm; before, the feet slid the whole way.
+
+Frame rates on the same computer, old and new builds measured alternately, at least two runs each. One run during a temporary slowdown of the computer was discarded:
+
+| Part | Before | After |
+| --- | --- | --- |
+| Desk, 1440×900 | 48 to 49 | 47 to 48 |
+| Walking, 1440×900 | 53 to 54 | 56 to 57 |
+| Desk, 390×844 | 100 to 101 | 98 to 100 |
+| Walking, 390×844 | 137 | 143 |
+
+All suites passed on the production build in desktop Chrome, and the 22 stills were regenerated and compared with the earlier ones. Known limits: on narrow phones the camera still loses Aditi for about half a second at the start of some walks, as it did before. When she turns back sharply in mid-walk, her hips dip noticeably for a moment. Physical phones, Safari and Firefox remain untested.

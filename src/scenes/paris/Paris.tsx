@@ -175,7 +175,11 @@ export default function Paris({ route, stop, reading, evening, trip, visit, leav
     const still = reduced.matches,
       dt = Math.min(delta, 0.05)
     // A few extra passes catch textures that arrive after the first frame.
-    if (compiled && past.warm < 3 && ++past.warm) gl.shadowMap.needsUpdate = true
+    if (compiled && past.warm < 3 && ++past.warm) {
+      gl.shadowMap.needsUpdate = true
+      // Reduced motion draws on demand. A pass left for later would leave her shadow behind at the next stop.
+      invalidate()
+    }
     if (!still) mood.time += dt
     const goal = evening ? 1 : 0
     mood.evening = still ? goal : T.MathUtils.damp(mood.evening, goal, 2.4, dt)
