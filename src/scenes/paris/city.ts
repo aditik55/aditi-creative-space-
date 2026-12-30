@@ -5,6 +5,7 @@ import {bistro,crate,tinted} from '../../lib/detail'
 import {dressing} from '../../lib/dressing'
 import {facade,flowerbox,lamp,rear} from './architecture'
 import {build,paintSigns,planter,type Door} from './buildings'
+import {pbr,relief} from '../../lib/pbr'
 import {lantern,matte} from './mood'
 import {houses,lamps,places,plaza,streets,trees,type XZ} from './plan'
 
@@ -24,7 +25,20 @@ function bridge(p:T.Group,x:number){
 // --- Ground ----------------------------------------------------------------
 type Tile=[size:number,rows:number,cols:number,joint:string,tones:string[]]
 function stones([size,rows,cols,joint,tones]:Tile,seed:number){
-  const rng=random(seed),w=1024/cols,h=1024/rows
+  const rng=random(seed),wear=random(seed+90),w=1024/cols,h=1024/rows
+  // Height first: worn edges, joints below, and every stone lying at its own slight level.
+  const {canvas,normalMap}=relief(512,512,c=>{
+    c.scale(.5,.5);c.fillStyle='#383838';c.fillRect(0,0,1024,1024)
+    for(let row=0;row<rows;row++){
+      const levels=Array.from({length:cols+1},()=>wear()*34)
+      if(row%2)levels[cols]=levels[0]
+      for(let i=0;i<=cols;i++)for(let k=0;k<4;k++){
+        const x=i*w-(row%2)*w/2,v=Math.round([92,138,168,180][k]+levels[i]),e=3+k*3
+        c.fillStyle=`rgb(${v},${v},${v})`;c.beginPath();c.roundRect(x+e,row*h+e,w-2*e,h-2*e,Math.min(w,h)*.12);c.fill()
+      }
+    }
+    for(let i=0;i<2600;i++){c.fillStyle=wear()>.5?'#ffffff18':'#00000022';const r=2+wear()*7;c.fillRect(wear()*1024,wear()*1024,r*1.6,r)}
+  },1.5,[.97,.7])
   const map=texture(1024,1024,c=>{
     c.fillStyle=joint;c.fillRect(0,0,1024,1024)
     for(let row=0;row<rows;row++)for(let i=0;i<=cols;i++){
@@ -36,9 +50,10 @@ function stones([size,rows,cols,joint,tones]:Tile,seed:number){
     for(let i=0;i<4200;i++){
       c.fillStyle=rng()>.5?'#fff3d61c':'#8e593016';c.fillRect(rng()*1024,rng()*1024,3+rng()*3,2)
     }
+    c.globalCompositeOperation='soft-light';c.globalAlpha=.3;c.drawImage(canvas,0,0,1024,1024)
   })
   map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=8
-  return {material:new T.MeshLambertMaterial({map}),size}
+  return {material:pbr({map,normalMap,roughness:1,color:'#fcefd9'}),size}
 }
 /** Lay a flat shape so that its stones line up with the world. */
 function lay(g:T.Group,geo:T.BufferGeometry,paint:ReturnType<typeof stones>,y:number){
@@ -246,6 +261,14 @@ async function construct():Promise<City>{
   canopy(trees.map(([x,z,h])=>[x,Math.abs(z-27)<3?.18:0,z,h]),[12,9],15)
   await breathe()
   canopy(Array.from({length:35},(_,i):[number,number,number,number]=>[(i-17)*2.5,0,-22.2-rng()*1.2,.6+rng()*.5]).filter(([x])=>[-24,0,24].every(b=>Math.abs(x-b)>2)),[9,6],11)
+  // Merged meshes all start out at the origin. Move each one's origin to its middle,
+  // so that three.js can draw the nearest first and skip whatever they hide.
+  const middle=new T.Vector3()
+  world.traverse(o=>{
+    if(!(o instanceof T.Mesh)||o instanceof T.InstancedMesh)return
+    o.geometry.computeBoundingBox();o.geometry.boundingBox!.getCenter(middle)
+    o.geometry.translate(-middle.x,-middle.y,-middle.z);o.position.add(middle)
+  })
   world.updateMatrixWorld(true)
   // Nothing here moves on its own, so three.js need not recompute it.
   world.traverse(o=>{o.matrixAutoUpdate=false})

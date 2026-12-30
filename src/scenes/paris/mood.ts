@@ -1,4 +1,5 @@
 import { Color, MeshBasicMaterial, MeshLambertMaterial } from 'three'
+import { clay, enamel, pbr } from '../../lib/pbr'
 import { texture } from '../../lib/surface'
 
 /** Every plain surface in the city shares this one inexpensive material. */
@@ -8,9 +9,14 @@ export const matte = new MeshLambertMaterial({ vertexColors: true })
 const glass = (color: string) => new MeshLambertMaterial({ color, emissive: '#ff9d3a', emissiveIntensity: 0 })
 export const litWindow = glass('#feb153')
 export const lateWindow = glass('#516678')
-export const shopGlass = glass('#3a525b')
+export const shopGlass = pbr({ color: '#33494f', emissive: '#ff9d3a', emissiveIntensity: 0, roughness: 0.09 }, 0.85)
 /** Large panes that hold the sky by day and the party by night. */
-export const skyGlass = glass('#86aab3')
+export const skyGlass = pbr({ color: '#7ea4ad', emissive: '#ff9d3a', emissiveIntensity: 0, roughness: 0.34 }, 0.6)
+/** Painted doors, wrought iron and brass; and the skin of the nearest roofs. */
+export const fittings = enamel(0.9)
+export const roofing = clay()
+/** Materials that mirror the sky, and so must darken with it. */
+const mirrors = [shopGlass, skyGlass, fittings, roofing].map((m) => [m, m.envMapIntensity] as const)
 export const lantern = glass('#ffd47d')
 /** What shows behind an open door: always warm, in any light. */
 export const inside = new MeshBasicMaterial({
@@ -35,5 +41,6 @@ export function glow(evening: number) {
   shopGlass.emissiveIntensity = evening * 0.5
   lateWindow.emissiveIntensity = evening * 0.7
   signs.emissiveIntensity = evening * 0.42
+  for (const [m, reflect] of mirrors) m.envMapIntensity = reflect * (1 - evening * 0.6)
   lateWindow.color.lerpColors(day, night, evening)
 }

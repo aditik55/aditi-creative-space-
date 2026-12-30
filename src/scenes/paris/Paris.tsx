@@ -4,6 +4,7 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as T from 'three'
 import { Aditi } from '../../components/Aditi'
 import { Walker } from '../../lib/gait'
+import { surround } from '../../lib/pbr'
 import { shadow } from '../../lib/surface'
 import { Atmosphere, type Mood } from './Atmosphere'
 import { prepare } from './city'
@@ -87,6 +88,8 @@ export default function Paris({ route, stop, reading, evening, trip, visit, leav
   const camera = useThree((s) => s.camera) as T.PerspectiveCamera
   const gl = useThree((s) => s.gl)
   const scene3 = useThree((s) => s.scene)
+  // Before the first compile, so that every shader is built with its reflections.
+  useMemo(() => surround(gl), [gl])
   const invalidate = useThree((s) => s.invalidate)
   const mood = useRef<Mood>({ evening: evening ? 1 : 0, time: 4 }).current
   const shot = useMemo(newShot, [])

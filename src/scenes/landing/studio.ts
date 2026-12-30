@@ -1,25 +1,28 @@
 import * as T from 'three'
 import {box,cyl,fuse,group,oval,ring,rod,tube} from '../../lib/model'
+import {coat,enamel,fit,timber} from '../../lib/pbr'
 import {grain,shadow,texture} from '../../lib/surface'
 import {book,coffee,colors,computer,plant,poster,windowView} from './props'
 export function studio(){
   const scene=new T.Group()
-  const wall=grain('#f2b780'),wood=grain('#d18a54',true)
+  const wall=grain('#f2b780'),wood=timber('#d18a54'),fittings=enamel(1),plank:[number,number]=[2.9,1.95]
   box(scene,wall,[3.31,1,-2.26],[6,8,.24])
   box(scene,wall,[-5.89,1,-2.26],[5,8,.24])
   for(const y of [-1.33,4.68])box(scene,wall,[-1.54,y,-2.26],[3.8,2.92,.24])
   box(scene,wall,[3.64,1,1],[.2,7,6.3])
-  for(let i=0;i<14;i++)box(scene,wood,[0,-1.58,i*.43-2],[10,.15,.426],.012)
+  for(let i=0;i<14;i++)fit(box(scene,wood,[0,-1.58,i*.43-2],[10,.15,.426]),plank,i*.21)
   windowView(scene)
-  for(const x of [-1.75,2.49])for(const z of [-.08,1.26])cyl(scene,wood,[x,-.8,z],.104,1.48,.077)
-  box(scene,wood,[.06,-.09,.67],[5.58,.18,1.89],.057)
+  for(const x of [-1.75,2.49])for(const z of [-.08,1.26])fit(cyl(scene,wood,[x,-.8,z],.104,1.48,.077),plank)
+  fit(box(scene,wood,[.06,-.09,.67],[5.58,.18,1.89],.057),plank)
   box(scene,'#8d4d34',[.06,-.21,.66],[5.37,.16,1.69],.03)
-  box(scene,'#a94838',[1,.0,-1.21],[1.42,1.5,.37],.18)
-  box(scene,'#e08255',[1,.02,-1.09],[1.35,1.43,.31],.15)
-  box(scene,'#a94838',[1,-.98,-.5],[1.34,.24,1.3],.145)
-  cyl(scene,'#6a4841',[1,-1.25,-.6],.088,.5)
-  computer(scene)
-  coffee(scene,[1.83,.003,.962])
+  const seat=group(scene)
+  box(seat,'#a94838',[1,.0,-1.21],[1.42,1.5,.37],.18)
+  box(seat,'#e08255',[1,.02,-1.09],[1.35,1.43,.31],.15)
+  box(seat,'#a94838',[1,-.98,-.5],[1.34,.24,1.3],.145)
+  cyl(seat,'#6a4841',[1,-1.25,-.6],.088,.5)
+  coat(seat,fittings,{},'leather')
+  coat(computer(scene),fittings,{},'satin')
+  coat(coffee(scene,[1.83,.003,.962]),fittings,{'#62311e':'glaze'},'glaze')
   for(let i=0;i<3;i++)book(scene,[2.21,.054+i*.112,.126],colors[2-i],false,.2-i*.14)
   plant(scene,[2.458,.337,.1],.66)
   book(scene,[-.76,.056,1.16],colors[1],false,-.21)
@@ -35,7 +38,7 @@ export function studio(){
   poster(scene,[2.49,1.26,-2.09],.376,.45,1,-.08)
   for(let i=0;i<2;i++){
     const y=i?2.23:.45
-    box(scene,wood,[2.02,y,-1.86],[2.66,.099,.56],.024)
+    fit(box(scene,wood,[2.02,y,-1.86],[2.66,.099,.56],.024),plank,.3+i*.3)
     shadow(scene,[2.02,y-.115,-2.129],3.78,.53,true)
     for(const x of [1.62,3.12]){
       box(scene,'#d39a45',[x,y-.17,-2.115],[.05,.25,.03],.008)
@@ -45,8 +48,10 @@ export function studio(){
     plant(scene,[i?2.82:1.02,y+.05,-1.81],1.21,true)
     if(!i)for(let j=0;j<4;j++)book(scene,[2.789,y+.11+j*.113,-1.8],colors[j])
     else {
-      oval(scene,'#78aca2',[1,y+.32,-1.8],[.21,.275,.21])
-      cyl(scene,'#78aca2',[1,y+.586,-1.8],.1,.203)
+      const vase=group(scene)
+      oval(vase,'#78aca2',[1,y+.32,-1.8],[.21,.275,.21])
+      cyl(vase,'#78aca2',[1,y+.586,-1.8],.1,.203)
+      coat(vase,fittings,{},'glaze')
     }
   }
   const light=new T.MeshBasicMaterial({color:'#fff9c3'})
@@ -65,7 +70,14 @@ export function studio(){
     glow.position.set(x,y-.118,z+.06);scene.add(glow)
     oval(scene,light,[x,y-.118,z],[.045,.057,.045])
   }
-  return fuse(scene,new T.MeshLambertMaterial({vertexColors:true}))
+  coat(scene,fittings,{'#d39a45':'brass','#855735':'brass','#e9a34b':'brass','#ce6745':'satin','#f8b039':'satin','#ffd794':'satin'})
+  // Nearest first: Aditi, the monitor's picture, the things on the desk, the wood and at last the wall.
+  // Whatever ends up hidden then costs nothing.
+  fuse(scene,new T.MeshLambertMaterial({vertexColors:true})).children.forEach(o=>{
+    const m=(o as T.Mesh).material as T.Material
+    if(!m.transparent)o.renderOrder=m.name==='Portal'?.5:m===wood?2:m===wall||m instanceof T.MeshBasicMaterial?3:1
+  })
+  return scene
 }
 function cylinderPencils(scene:T.Group){
   const g=group(scene,[-.204,0,1.36])

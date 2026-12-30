@@ -134,6 +134,7 @@ export function bistro(p:T.Object3D,iron:Paint,seat:Paint,top:Paint,pos:V,turn=0
   cyl(g,'#79b6ab',[.12,.94,-.06],.035,.14,.055,undefined,10)
   for(let i=0;i<3;i++)oval(g,['#ee5150','#ffc852','#fff2d6'][i],[.12+Math.cos(i*2.1)*.05,1.07+i*.02,-.06+Math.sin(i*2.1)*.05],[.05,.05,.05],undefined,7)
   for(const s of [-1,1])chair(g,iron,seat,[s*.68,0,0],-s*Math.PI/2)
+  return g
 }
 /** A slatted crate, optionally heaped with fruit or flowers. */
 export function crate(p:T.Object3D,pos:V,size:V,turn=0,heap?:string[]){

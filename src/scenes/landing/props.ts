@@ -26,10 +26,10 @@ export function plant(p:T.Group,pos:V,s:number,hanging=false){
 }
 export function book(p:T.Group,pos:V,color:string,vert=false,ang=0){
   const g=group(p,pos,[0,vert?0:ang,vert?1.57+ang:0])
-  box(g,cream,[0,0,0],[.56,.084,.36],.015)
+  box(g,cream,[0,0,0],[.56,.084,.36])
   // Leaves of paper show at the open edges; a shelved book hides them.
   if(!vert)for(const y of [-.031,-.018,-.004,.011,.024])box(g,'#e3c493',[0,y,-.001],[.5625,.0035,.3625])
-  for(const y of [-.048,.048])box(g,color,[0,y,0],[.58,.016,.39],.006)
+  for(const y of [-.048,.048])box(g,color,[0,y,0],[.58,.016,.39],.006,undefined,1)
   box(g,color,[0,0,.185],[.58,.111,.04],.019)
   for(const x of [-.22,-.19,.23])box(g,gold,[x,0,.207],[.009,.088,.003])
   box(g,cream,[0,0,.207],[.18,.014,.004])
@@ -86,7 +86,7 @@ export function windowView(p:T.Group){
   plant(p,[-.62,.17,-1.79],.84)
 }
 export function computer(p:T.Group){
-  const g=group(p,[-.62,0,.27],[0,.37,0])
+  const desk=group(p),g=group(desk,[-.62,0,.27],[0,.37,0])
   shadow(g,[0,.004,0],1.65,.85)
   box(g,'#edab83',[0,.03,0],[.63,.055,.41],.024)
   box(g,cream,[0,.24,-.06],[.23,.43,.135],.04)
@@ -112,7 +112,7 @@ export function computer(p:T.Group){
   screen.material.name='Portal'
   oval(shell,rose,[0,-.445,.14],[.028,.028,.008])
   for(let i=0;i<5;i++)oval(shell,'#a4735b',[.48+i*.031,-.445,.138],[.008,.008,.006])
-  const k=group(p,[.31,.018,.941],[0,.12,0])
+  const k=group(desk,[.31,.018,.941],[0,.12,0])
   shadow(k,[0,-.015,0],1.99,.74)
   box(k,'#bd715d',[0,.016,0],[1.42,.068,.45],.033)
   box(k,'#ffd1a7',[0,.047,0],[1.42,.048,.45],.02)
@@ -123,8 +123,9 @@ export function computer(p:T.Group){
     mesh(k,space?bar:key,i===0||i===14||space?'#f59576':j===0?'#ffd3a9':'#fff1da',[space?0:(i-7)*.091,.088,(j-2)*.081],[(j-2)*-.035,0,0])
   }
   shadow(p,[1.29,.006,.86],.43,.44)
-  oval(p,cream,[1.29,.029,.86],[.113,.078,.174],[0,-.27,0])
-  oval(p,rose,[1.29,.105,.82],[.016,.01,.033])
+  oval(desk,cream,[1.29,.029,.86],[.113,.078,.174],[0,-.27,0])
+  oval(desk,rose,[1.29,.105,.82],[.016,.01,.033])
+  return desk
 }
 export function coffee(g:T.Group,pos:V){
   const p=group(g,pos)
@@ -136,4 +137,5 @@ export function coffee(g:T.Group,pos:V){
   ring(p,cream,[0,.316,0],.154,.012,[1.57,0,0])
   cyl(p,'#62311e',[0,.302,0],.15,.006)
   for(const i of [-1,1])oval(p,cream,[i*.023,.164,.156],[.037,.065,.01],[0,0,-i*.57])
+  return p
 }

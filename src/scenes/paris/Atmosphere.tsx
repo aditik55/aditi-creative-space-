@@ -173,7 +173,7 @@ export function Atmosphere({ mood, tower, site }: { mood: Mood; tower: T.Object3
     }
     return {
       uniforms,
-      sky: new T.ShaderMaterial({ depthWrite: false, depthTest: false, vertexShader: cover, fragmentShader: heavens, uniforms }),
+      sky: new T.ShaderMaterial({ depthWrite: false, vertexShader: cover, fragmentShader: heavens, uniforms }),
       water: new T.ShaderMaterial({ vertexShader: swell, fragmentShader: river, uniforms }),
       light: new T.ShaderMaterial({
         transparent: true,
@@ -263,7 +263,8 @@ export function Atmosphere({ mood, tower, site }: { mood: Mood; tower: T.Object3
   }
   return (
     <>
-      <mesh frustumCulled={false} renderOrder={-10}>
+      {/* As far away as can be, and drawn after everything solid: only the sky one can see is painted. */}
+      <mesh frustumCulled={false} renderOrder={3}>
         <planeGeometry args={[2, 2]} />
         <primitive attach="material" object={sky} />
       </mesh>

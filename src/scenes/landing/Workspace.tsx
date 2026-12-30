@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { studio } from './studio'
 import { Aditi } from '../../components/Aditi'
 import * as T from 'three'
+import { surround } from '../../lib/pbr'
 import type { Trip } from '../Travel'
 let cached: T.Group
 const endPoint = new T.Vector3(-0.34, 0.907, 0.88)
@@ -17,6 +18,7 @@ export function Workspace({ trip, launch, landing, enter }: { trip: Trip; launch
     [room],
   )
   const { size, camera, gl } = useThree()
+  useMemo(() => surround(gl), [gl])
   const hover = useRef(false)
   const reduced = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)'), [])
   function highlight(on: boolean) {

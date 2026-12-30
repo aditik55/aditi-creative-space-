@@ -3,7 +3,8 @@ import { box, cyl, group, mesh, oval, ring, rod, tube, type Paint, type V } from
 import { bistro, crate, gutter, hood, part, pots, railing, shutter, tiles, tinted } from '../../lib/detail'
 import { art, shadow, texture } from '../../lib/surface'
 import { facade, flowerbox } from './architecture'
-import { inside, lantern, lateWindow, litWindow, shopGlass, signs, skyGlass } from './mood'
+import { coat, dye } from '../../lib/pbr'
+import { fittings, roofing, inside, lantern, lateWindow, litWindow, shopGlass, signs, skyGlass } from './mood'
 import { places } from './plan'
 
 const cream = '#fee4ba',
@@ -74,6 +75,7 @@ function entry(site: Site, pos: V, w: number, h: number, color: string, round = 
   box(hinge, '#c98438', [w - 0.13, h * 0.46, 0.045], [0.09, 0.3, 0.02])
   box(hinge, gold, [w / 2, h * 0.43, 0.05], [w * 0.3, 0.07, 0.03])
   box(hinge, '#c98438', [w / 2, 0.09, 0.045], [w * 0.86, 0.13, 0.015])
+  coat(hinge, fittings, { [gold]: 'brass', '#c98438': 'brass' }, 'lacquer')
   doors.push({ stop, hinge })
 }
 const rows = places.length
@@ -149,6 +151,7 @@ function studioHouse(s: Site) {
     const side = group(g, [0, 7.41, ridge], [0, turn, 0])
     const fall = group(side, [0, 0, 0], [Math.atan2(2.7, run), 0, 0])
     mesh(fall, tiles({ span: () => 4.36, length: Math.hypot(2.7, run) + 0.03, tile: [0.42, 0.46], lift: 0.05, barrel: 0.045, seed: 31 + turn }), clay, [0, 0, 0])
+    dye(fall, roofing)
   }
   rod(g, '#7d4837', [-4.38, 7.44, ridge], [4.38, 7.44, ridge], 0.11, 8)
   // Lead flashing where the skylight leaves the tiles.
@@ -194,7 +197,7 @@ function hotel(s: Site) {
   sides(g, 10, '#516678')
   // A rising line of milestones climbs the front of the building.
   const line: V[] = [-2.9, -1.45, 0, 1.45, 2.9].map((x, i) => [x, 5.85 + i * 0.42, 0.36])
-  tube(g, gold, line, 0.035, 6)
+  coat(tube(g, gold, line, 0.035, 6), fittings, {}, 'brass')
   line.forEach((p, i) => {
     cyl(g, '#fff2d6', p, 0.3, 0.1, 0.3, [Math.PI / 2, 0, 0], 20)
     cyl(g, [terracotta, gold, olive, blue, terracotta][i], [p[0], p[1], p[2] + 0.04], 0.2, 0.08, 0.2, [Math.PI / 2, 0, 0], 16)
@@ -202,6 +205,7 @@ function hotel(s: Site) {
   const star = group(g, [0, 13.1, -1.96])
   rod(star, iron, [0, -1.2, 0], [0, 0, 0], 0.06)
   for (let i = 0; i < 4; i++) box(star, gold, [0, 0.45, 0], [0.24, 1.35, 0.14], 0, [0, 0, (i * Math.PI) / 4])
+  coat(star, fittings, {}, 'brass')
   planter(g, [-2.95, 0, 1.9])
   planter(g, [2.95, 0, 1.9])
 }
@@ -278,7 +282,7 @@ function cinema(s: Site) {
   board(g, s.stop, [0, 3.42, 1.64], 5.6)
   entry(s, [0, 0, 0.41], 1.4, 2.4, '#8f3f2c')
   for (const [k, x] of [-2.7, 2.7].entries()) {
-    box(g, gold, [x, 1.65, 0.05], [1.5, 2, 0.12])
+    coat(box(g, gold, [x, 1.65, 0.05], [1.5, 2, 0.12]), fittings, {}, 'brass')
     art(
       g,
       texture(240, 320, (c) => {
@@ -322,7 +326,7 @@ function atelier(s: Site) {
   oval(plinth, blue, [0, 1.35, 0], [0.16, 0.16, 0.16])
   // Picture frames hang between the upper windows.
   for (const [i, x] of [-2.04, 2.04].entries()) {
-    box(g, gold, [x, 6.75, 0.12], [0.62, 0.8, 0.12])
+    coat(box(g, gold, [x, 6.75, 0.12], [0.62, 0.8, 0.12]), fittings, {}, 'brass')
     box(g, i ? '#f6d6a2' : '#a9c4c0', [x, 6.75, 0.19], [0.48, 0.66, 0.04])
     oval(g, i ? blue : terracotta, [x, 6.72, 0.21], [0.16, 0.16, 0.02], undefined, 12)
   }
@@ -456,6 +460,7 @@ function apartment(s: Site, cosy: T.Group) {
     // Clay tiles run from the ridge to the eaves, over the slab that holds them.
     const row = group(r, [(-side * slab) / 2, 0.255, 0], [0, (side * Math.PI) / 2, 0])
     mesh(row, tiles({ span: () => 3.28, length: slab + 0.05, tile: [0.4, 0.45], lift: 0.055, barrel: 0.06, seed: 71 + side }), tinted('#cc6242'), [0, 0, 0])
+    dye(row, roofing)
     // Barge boards close the gable ends; a gutter catches what runs off.
     for (const z of [-3.27, 3.27]) box(r, '#8f3d29', [0, 0.13, z], [slab + 0.02, 0.3, 0.07])
     rod(g, '#8a5a48', [side * 4.08, 5.46, -5.8], [side * 4.08, 5.46, 0.55], 0.075, 7)

@@ -2,7 +2,8 @@ import * as T from 'three'
 import {box,group,cyl,oval,random,rod,type V} from '../../lib/model'
 import {bistro,gutter,hood,mansard,part,pots,railing,shutter,tinted,type Hood} from '../../lib/detail'
 import {art,texture,shadow} from '../../lib/surface'
-import {lantern,lateWindow,litWindow,shopGlass} from './mood'
+import {coat,dye} from '../../lib/pbr'
+import {fittings,lantern,lateWindow,litWindow,roofing,shopGlass} from './mood'
 const slate='#40526b',cream='#fee4ba',iron='#243842'
 const fronts=['#27625b','#b74c37','#466689']
 const walls=['#e9ab77','#f4ce95','#db855e','#fbe0b7']
@@ -44,6 +45,7 @@ export function facade(p:T.Group,pos:V,i:number,near=false,far=false){
       }
     }
   }
+  if(near)coat(g,fittings,{[iron]:'iron'})
   if(!near)return
   const col=fronts[i]
   box(g,col,[0,1.68,.082],[6.77,3.42,.193],.055)
@@ -72,7 +74,7 @@ export function facade(p:T.Group,pos:V,i:number,near=false,far=false){
     box(g,stripe,[j*.389,2.224,1.381],[.392,.28,.121],.057,undefined,1)
   }
   if(i===0)for(const x of [-2,2]){
-    bistro(g,iron,col,'#ba643d',[x,0,1.54])
+    coat(bistro(g,iron,col,'#ba643d',[x,0,1.54]),fittings,{[iron]:'iron'})
     shadow(g,[x,.02,1.54],1.71,1.33)
   }
 }
@@ -80,8 +82,9 @@ export function facade(p:T.Group,pos:V,i:number,near=false,far=false){
 function trim(g:T.Group,i:number,w:number,h:number,near:boolean){
   const rng=random(4001+i*7919+(near?53:0));rng()
   const pick=(n:number)=>Math.floor(rng()*n)
-  mansard(g,tinted(slate),[0,h,-1.96],[2.5,1.59],[3.46,2.2],2,i*11+(near?5:1),
+  const roof=mansard(g,tinted(slate),[0,h,-1.96],[2.5,1.59],[3.46,2.2],2,i*11+(near?5:1),
     near?{tile:[.4,.3],scallop:.07}:{tile:[9,.34],lift:.06})
+  if(near)dye(roof,roofing)
   // Lead ridge around the flat top, and clay pots on the chimneys.
   for(const s of [-1,1]){box(g,lead,[0,h+2.08,-1.96+s*1.6],[5.2,.1,.12]);box(g,lead,[s*2.54,h+2.08,-1.96],[.12,.1,3.3])}
   const smoke=1+pick(2)
@@ -144,4 +147,5 @@ export function lamp(p:T.Group,pos:V){
   }
   cyl(g,iron,[0,3.653,0],.051,.342,.405,undefined,4)
   oval(g,'#ebac4e',[0,3.889,0],[.078,.11,.078],undefined,9)
+  coat(g,fittings,{[iron]:'iron','#ebac4e':'brass'})
 }

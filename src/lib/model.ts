@@ -84,7 +84,8 @@ export function fuse(root:T.Group,matte:Matte,into:T.Group=root,skip?:(o:T.Objec
     o.children.forEach(visit)
   }
   visit(root)
-  for(const o of found){
+  // Details are added after the wall they sit on. Drawing them first spares the wall beneath.
+  for(const o of found.reverse()){
     const source=o.material as T.Material,solid=plain(source)
     const g:T.BufferGeometry=o.geometry.clone()
     g.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld))
