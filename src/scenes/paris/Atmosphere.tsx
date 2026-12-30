@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import * as T from 'three'
 import { box, cyl, fuse, group, oval, random, rod } from '../../lib/model'
+import { knead, wave, waves } from '../../lib/displace'
 import { matte } from './mood'
 import { lamps } from './plan'
 
@@ -34,16 +35,20 @@ void main(){
 }`
 
 const swell = `
-varying vec3 world;
+uniform float time;
+varying vec3 world,shape;${waves}
 void main(){
   vec4 w=modelMatrix*vec4(position,1.);
+  shape=waves(w.xz,time);
+  // The river lies still against both quay walls.
+  w.y+=shape.z*smoothstep(0.,1.2,min(-5.5-w.z,w.z+20.5));
   world=w.xyz;
   gl_Position=projectionMatrix*viewMatrix*w;
 }`
 const river = `
 uniform float evening,time;
 uniform float lamps[${lampPosts.length}];
-varying vec3 world;
+varying vec3 world,shape;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
 float noise(vec2 p){
   vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -57,6 +62,10 @@ void main(){
   vec3 day=mix(vec3(.2,.55,.61),vec3(.44,.76,.74),drift*.7+ripple*.3);
   vec3 dusk=mix(vec3(.13,.17,.36),vec3(.56,.37,.5),drift*.65+ripple*.25);
   vec3 c=mix(day,dusk,evening);
+  // Slopes that face the sun are lit; the far side of each wave is deeper.
+  vec3 up=normalize(vec3(-shape.x,1.,-shape.y));
+  float lit=dot(up,vec3(-.37,.64,.67))-.64;
+  c*=1.+lit*mix(2.6,1.5,evening)*(1.-smoothstep(30.,80.,far));
   // Thin painterly glints fade with distance instead of turning to noise.
   float glint=smoothstep(.7,.8,noise(p*vec2(1.15,7.)+vec2(-time*.5,ripple*1.4)));
   c=mix(c,mix(vec3(1.,.95,.79),vec3(1.,.72,.5),evening),glint*.62*(1.-smoothstep(22.,58.,far)));
@@ -119,12 +128,13 @@ function balloonModel() {
 // Clouds ring the whole neighbourhood, since visitors now look every way.
 function cloudModel(material: T.Material) {
   const sky = new T.Group(),
-    rng = random(83)
+    rng = random(83),
+    puffs = [1, 2, 3, 4, 5].map((seed) => knead(new T.SphereGeometry(1, 18, 11), 0.34, seed, 3.4))
   for (let i = 0; i < 17; i++) {
     const a = (i / 17) * Math.PI * 2 + rng() * 0.2,
       y = 21 + rng() * 24
     const cloud = group(sky, [Math.sin(a) * 92, y, 6 - Math.cos(a) * 92], [0, -a, 0])
-    for (let j = 0; j < 6; j++) oval(cloud, material, [(j - 2.5) * 2.7, rng() * 0.8, 0], [4.3, 1.3 + rng() * 2.7, 2.4], undefined, 16)
+    for (let j = 0; j < 6; j++) oval(cloud, material, [(j - 2.5) * 2.7, rng() * 0.8, 0], [4.3, 1.3 + rng() * 2.7, 2.4], undefined, 16).geometry = puffs[(i + j) % puffs.length]
   }
   return fuse(sky, matte)
 }
@@ -237,8 +247,14 @@ export function Atmosphere({ mood, tower, site }: { mood: Mood; tower: T.Object3
     parts.cloudPaint.color.lerpColors(tint[0], tint[1], mood.evening)
     glints.current!.visible = mood.evening > 0.01
     clouds.current!.rotation.y = t * 0.0016
-    boat.current!.position.set(((t * 0.95 + 21) % 96) - 48, -2.1 + Math.sin(t * 1.1) * 0.035, -13)
-    boat.current!.rotation.x = Math.sin(t * 0.8) * 0.012
+    // The boat rides the waves that the shader draws: bow, stern and either side find their own height.
+    const bx = ((t * 0.95 + 21) % 96) - 48,
+      bow = wave(bx + 2.4, -13, t),
+      stern = wave(bx - 2.4, -13, t),
+      near = wave(bx, -12.3, t),
+      off = wave(bx, -13.7, t)
+    boat.current!.position.set(bx, -2.1 + (bow + stern + near + off) / 4, -13)
+    boat.current!.rotation.set((off - near) / 1.4, 0, (bow - stern) / 4.8)
     // A tapped balloon climbs, turns once and settles back.
     const age = Math.max(0, Math.min(1, (t - lift.current) / 5))
     const hop = Math.sin(age * Math.PI) ** 2
@@ -269,7 +285,7 @@ export function Atmosphere({ mood, tower, site }: { mood: Mood; tower: T.Object3
         <primitive attach="material" object={sky} />
       </mesh>
       <mesh position={[0, -2.12, -13]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[180, 15]} />
+        <planeGeometry args={[180, 15, 150, 14]} />
         <primitive attach="material" object={water} />
       </mesh>
       <group ref={clouds}>

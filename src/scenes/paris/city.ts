@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {box,cyl,fuse,group,mesh,oval,random,ring,rod,tube,type V} from '../../lib/model'
 import {shadow,texture} from '../../lib/surface'
+import {knead,turf} from '../../lib/displace'
 import {bistro,crate,tinted} from '../../lib/detail'
 import {dressing} from '../../lib/dressing'
 import {facade,flowerbox,lamp,rear} from './architecture'
@@ -121,6 +122,7 @@ function kerbs(g:T.Group,road:[XZ,XZ,number][]){
 function lawn(g:T.Group,x:number,z:number,w:number,d:number){
   box(g,'#f1d4a4',[x,.06,z],[w,.2,d],.09)
   box(g,'#97ad58',[x,.09,z],[w-.36,.2,d-.36],.09)
+  mesh(g,turf(w-.5,d-.5,.03,Math.round(x)),tinted('#97ad58'),[x,.193,z]).castShadow=false
 }
 function bench(g:T.Group,[x,z]:XZ,turn:number){
   const b=group(g,[x,0,z],[0,turn,0])
@@ -244,14 +246,16 @@ async function construct():Promise<City>{
   // Leaves share one shape per bank; the far side needs far less detail.
   const canopy=(spots:[number,number,number,number][],detail:[number,number],per:number)=>{
     const g=new T.Group()
-    const leaves=new T.InstancedMesh(new T.SphereGeometry(1,...detail),new T.MeshLambertMaterial(),spots.length*per)
+    const leaves=new T.InstancedMesh(knead(new T.SphereGeometry(1,...detail),.3,per,3.1),new T.MeshLambertMaterial(),spots.length*per)
+    // A seed of its own: one more draw from `rng` would move every tree after this one.
+    const turn=random(per+700),spin=new T.Quaternion(),at=new T.Vector3(),size=new T.Vector3(),up=new T.Vector3(0,1,0)
     let index=0
     for(const [x,y,z,h] of spots){
       cyl(g,'#794738',[x,y+1.52*h,z],.101*h,h*3,.207*h,undefined,8)
       for(const s of [-1,1])rod(g,'#794738',[x,y+1.6*h,z],[x+s*.756*h,y+2.9*h,z],.08,6)
       for(let j=0;j<per;j++){
         const m=new T.Matrix4(),a=j*2.4,d=Math.sqrt(j/per),s=rng()*.31+.55
-        m.makeScale(h*s,h*s*1.16,h*s).setPosition(x+h*d*Math.cos(a),y+h*(4.7-d*1.78+rng()*.42),z+h*d*Math.sin(a))
+        m.compose(at.set(x+h*d*Math.cos(a),y+h*(4.7-d*1.78+rng()*.42),z+h*d*Math.sin(a)),spin.setFromAxisAngle(up,turn()*Math.PI*2),size.set(h*s,h*s*1.16,h*s))
         leaves.setMatrixAt(index,m);leaves.setColorAt(index++,new T.Color(['#7e9e35','#9eb53a','#527c43','#8db543','#c3c847'][j%5]))
       }
       shadow(g,[x,y+.045,z],3*h,2.2*h)
