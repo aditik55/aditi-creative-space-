@@ -172,7 +172,7 @@ function studioHouse(s: Site) {
   easel(g, [-3.2, 0, 1.75], 0.45, terracotta)
   planter(g, [3.5, 0, 0.85], 1.15)
   // A palette over the door says the rest.
-  const palette = group(g, [0, 4.62, 0.5])
+  const palette = group(g, [0, 4.7, 0.43])
   oval(palette, '#fff0d2', [0, 0, 0], [0.62, 0.46, 0.05])
   ;[terracotta, '#f1b24a', blue, olive].forEach((c, i) => oval(palette, c, [-0.34 + i * 0.22, 0.14 - Math.abs(i - 1.5) * 0.08, 0.05], [0.085, 0.085, 0.03], undefined, 10))
 }

@@ -6,8 +6,10 @@
 | Four photographs | User, original JPEGs in the parent directory | Private visual references only. Not distributed or uploaded. |
 | Eiffel Tower | scripts/tower.mjs → public/models/eiffel.glb | Original lattice model. In use. No third-party model files. |
 | Room, illustrations, props and city | src/scenes and src/lib, procedural Three.js and canvas textures | Original. In use. |
+| Colour, normal and roughness maps, reflected sky | src/lib/pbr.ts, surface.ts and src/scenes/paris/city.ts, painted on canvas when the page loads | Original. In use. No downloaded textures or HDRIs. |
+| Grass, wild flowers, fallen leaves | src/lib/garden.ts, procedural geometry | Original. In use, except on phones. |
 | Sky, river, evening lights, boat, balloon, birds | src/scenes/paris/Atmosphere.tsx, GLSL and procedural Three.js | Original. In use. |
-| Portal | src/scenes/Travel.tsx, tube geometry, GLSL and particles | Original. In use. |
+| Portal | src/scenes/Travel.tsx, tube geometry, GLSL and particles; the doorway at Home in src/lib/march.ts | Original. In use. |
 | Flora, Orbit and favicon | public/images and public/flower.svg, SVG | Original samples. Replace project art and links in Studio. |
 | Responsive stills | scripts/stills.mjs → studio WebPs under public/images and twenty under public/images/city | Local captures of the original scenes. Shown while loading and in fallback mode. |
 | Earlier city stills | public/images: river, cafe, atelier, hotel and quay, two sizes each | Captures of the previous riverside. Kept, no longer used by the app. |

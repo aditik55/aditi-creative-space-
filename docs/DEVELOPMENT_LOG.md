@@ -134,3 +134,32 @@ All suites passed on the production build in desktop Chrome, and the 22 stills w
 - **Fixed, stuck flash:** the white flash after the tunnel could stay up if the city took too long to load.
 - **Swiping:** one swipe is now one walk at Aditi's normal pace. Before, a flick dragged her down the street in under a second. The mouse wheel behaves as before.
 - **Checks:** new `swipe` and `slow` parts of `test:living`. Both fail on the previous build. All suites passed. Physical phones remain untested, and reduced motion still skips the walks on purpose.
+
+## 15 · Graphics upgrade
+
+30 December 2026, on the branch `feature/graphics-upgrade`, one commit per phase. The style, layout, cameras, texts and Aditi herself are unchanged.
+
+- **Modelling:** cornices, window hoods, shutters, balconies, gutters, chimney pots and overlapping roof tiles, varied per house by a seed. Crates and café tables with chairs in the streets. Page edges, keycaps and brass brackets at the desk.
+- **Materials:** physically based wood, enamel, glaze, brass, iron, clay, paving and glass, with maps painted in code and a small reflected sky. Everything else stays Lambert.
+- **Shape:** gentle waves on the river, which the boat rides. Kneaded leaves and clouds, and lawns that roll by up to 3 cm.
+- **Instancing:** grass, wild flowers and fallen leaves with a light wind, which rests in reduced motion.
+- **Shadows:** the sun's shadow camera now covers the whole town. The southern houses had thrown no shadow on the ground. Smaller bias, so that shadows meet the things that cast them.
+- **Fixed, frozen shadow:** Aditi's shadow stayed behind at the stop where a visitor first landed. She now has a moving one.
+- **Ray marching:** a tunnel with real depth in the doorway at Home, and faint beams with slow dust at the desk window.
+- **Loading:** merging writes straight into the final arrays. Building the city takes about 370 ms instead of 690, with exactly the same geometry, which pays for the new detail.
+
+Original and new production builds on the same computer (integrated graphics), one after the other, full resolution in every reading:
+
+| 1440×900 | Frames per second | Draw calls | Triangles | Loading |
+| --- | --- | --- | --- | --- |
+| Desk | 46.7 → 50.1 | 32 → 36 | 229,118 → 191,814 | 0.98 → 0.97 s |
+| Overview | 54.2 → 52.9 | 207 → 251 | 603,260 → 651,312 | 2.11 → 2.15 s |
+| Building (Journey) | 52.0 → 56.7 | 78 → 103 | 455,060 → 439,745 | 1.54 → 1.55 s |
+| Walk | 50.4 → 50.4 | 95 → 133 | 429,484 → 446,695 | |
+| Portal filling the screen | 76.4 → 67.9 | 38 → 33 | 325,114 → 285,474 | |
+
+At 390×844 the desk went from 75.8 to 83.5, the overview from 105 to 100.3, a building from 84.8 to 87.8 and a walk from 103.1 to 97.2. The portal stayed at 142.8. In the city, draw calls differ from frame to frame, because her shadow is refreshed every second frame. Overview links vary between 1.6 and 2.2 s in both builds.
+
+- **Reduced or left out:** window light at full size, too slow. Her full model as a shadow caster, replaced by a coarse outline. Instanced railings, chairs and tiles, no gain. Soft light from the reflected sky, which bleached the colours.
+- **Checks:** all suites passed after every phase, and `test:plan` now also covers props and lawns. The whole trip at 1440×900, 820×1080 and 390×844, by day and evening, in reduced motion, and three full loops with identical buffer, texture and program counts. With the browser slowed down artificially, the extras left once and did not return. The 22 stills were regenerated and compared.
+- **Known limits:** Aditi's shadow falls on the ground only, not on walls or steps. In the evening, glare still covers part of the Grande Halle sign, as before. The desk has no evening version. The first frame of the flight home takes about 90 ms after a direct link to Home, under the white flash; before, it was about 60. Physical phones, Safari and Firefox remain untested.
